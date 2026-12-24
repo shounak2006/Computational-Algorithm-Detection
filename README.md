@@ -36,7 +36,7 @@ New contributors: start with `docs/design/19_phase1_handoff_freeze.md`.
 - **Taha:** Original Phase 1 foundation, architecture and frozen design specifications.
 - **Apurbo:** Phase 2 candidate synthesis, evolutionary mechanisms and PCSM design.
 - **Arnav Sharma:** Phase 3 verification, execution safety, evaluation, benchmarking and experiment-program design.
-- **Person 4:** Research Intelligence and Cross-Domain Algorithm Transfer.
+- **Shounak Mukherjee** Research Intelligence and Cross-Domain Algorithm Transfer.
 - **Person 5:** Knowledge modeling, discovery memory, adaptive control and final project consolidation.
 
 > **Note:** Phase ownership represents design responsibility and documented contributions. Planned design deliverables, implementation status and experimental validation are tracked separately.
