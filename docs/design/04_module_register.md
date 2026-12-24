@@ -1,4 +1,4 @@
-﻿# Section 4 — Module-by-Module Design Specification
+# Section 4 — Module-by-Module Design Specification
 
 **Section owner:** Taha (Phase 1) — consolidates contributions from Phases 2–5  
 **Module ownership:** Phase 1 owns MOD-A-001..005, MOD-A-012, MOD-R-001..005. Phase 2 owns MOD-A-006..008. Phase 3 owns MOD-A-009..011. Phase 4 owns MOD-B-001..006. Phase 5 owns Section 10 entity model and Section 18 final consolidation.  
@@ -19,9 +19,9 @@
 | MOD-A-006 | Candidate Synthesis | System A | Phase 2 | Detailed |
 | MOD-A-007 | Evolution and Mutation | System A | Phase 2 | Detailed |
 | MOD-A-008 | Proof-Constrained Structural Mutation (PCSM) | System A | Phase 2 | Detailed |
-| MOD-A-009 | Verification | System A | Phase 3 | EXPANSION REQUIRED |
-| MOD-A-010 | Evaluation | System A | Phase 3 | EXPANSION REQUIRED |
-| MOD-A-011 | Execution Sandbox | System A | Phase 3 | EXPANSION REQUIRED |
+| MOD-A-009 | Verification | System A | Phase 3 | Detailed |
+| MOD-A-010 | Evaluation | System A | Phase 3 | Detailed |
+| MOD-A-011 | Execution Sandbox | System A | Phase 3 | Detailed |
 | MOD-A-012 | System A Repository Adapter | System A | Phase 1 (Taha) | Detailed |
 | MOD-B-001 | Research Query Engine | System B | Phase 4 | EXPANSION REQUIRED |
 | MOD-B-002 | Literature Retrieval | System B | Phase 4 | EXPANSION REQUIRED |
@@ -569,16 +569,65 @@ RC-001, RC-002, OQ-002, OQ-012.
 
 ---
 
-## 4.5 System A — Phase 3 module stubs (EXPANSION REQUIRED)
+## 4.5 System A — Phase 3 detailed module contracts
 
 ### MOD-A-009 — Verification
-[PROPOSED] Owner: Phase 3. Purpose: discharge verification obligations; assign states (Verified / Tested / Unverified / Rejected); record evidence. Expected inputs: candidate, obligation set. Expected outputs: verification state and evidence record. Must not promote Tested → Verified without discharged obligation. **EXPANSION REQUIRED.**
+
+| Field | Content |
+|---|---|
+| Owning system | System A (`SYS-A-05`) |
+| Purpose | Discharge applicable verification obligations; assign and enforce the four frozen verification states (`Verified`, `Tested`, `Unverified`, `Rejected`); distinguish structural validity, feasibility, optimality, and semantic correctness; preserve immutable verification evidence and counterexamples |
+| Responsibilities | Run five-gate verification pipeline (Section 7.1.3); coordinate Verification Manager, Proof Obligation Manager, Test Execution Interface, Z3 SMT Adapter (`EXT-001`), Exact Reference Solver Adapter, Counterexample Manager, Candidate Rejection Mechanism, and Verification Evidence Manager; enforce state-transition table (Section 7.2.3) and prohibited transitions (Section 7.2.4); reject candidates only on confirmed mandatory violations; keep `UNKNOWN`/`TIMEOUT`/`MALFORMED` and `CE-INFRA-*` distinct from candidate failures; append immutable evidence bundles via `MOD-A-012` |
+| Inputs (typed) | `VerificationRequest` (`IF-011`) containing `genome_id`, `SAGObject` ref (`IF-004`), optional `ExecutableReference` (`IF-006`), `ProblemSpecification` ref (`IF-002`), `requested_scope`, `ProofObligationList` (from `MOD-A-008`), `TestConfig`, `SolverConfig` |
+| Outputs (typed) | `VerificationResult` (`IF-012`: `verification_state`, `verification_scope`, `obligation_summary`, `counterexample_refs`, `evidence_refs`); `VerificationEvidenceBundle` (`IF-013`); `CounterexampleRecord` (`IF-014`) |
+| Preconditions | `genome_id` exists in Shared Repository; `ProblemSpecification` is valid MVC spec; caller is authorized; `MOD-A-004` (`IF-005`) available |
+| Postconditions | Every evaluated candidate holds exactly one of `{Verified, Tested, Unverified, Rejected}`; `Verified` is assigned only when all mandatory obligations in the declared `verification_scope` are `DISCHARGED`; `Rejected` is terminal per `genome_id` and preserves parent SAG; all evidence bundles and counterexamples are appended immutably with content hash |
+| Dependencies | `MOD-A-001` (`IF-002`); `MOD-A-002`/`MOD-A-004` (`IF-004`, `IF-005`); `MOD-A-005` (`IF-006`); `MOD-A-008` (PCSM obligations); `MOD-A-011` (`EXT-002` sandbox); `MOD-A-012` (`IF-007..010`); `EXT-001` (Z3 SMT Solver, `DEC-001`) |
+| Invariants | `INV-VER-001` — verification states remain exactly `{Verified, Tested, Unverified, Rejected}`; `INV-VER-002` — `Tested → Verified` requires discharged mandatory obligations, never additional tests alone; `INV-VER-003` — Z3 `UNKNOWN`/`TIMEOUT`/`MALFORMED` and `CE-INFRA-*` never cause `Rejected`; `INV-VER-004` — feasibility (`INV-FEAS`) and optimality (`INV-SPEC-002`) remain strictly separate; `INV-VER-005` — rejected candidate never mutates parent SAG |
+| Failure modes | `MALFORMED` SMT-LIB encoding (`CE-INFRA-ENC`); solver crash (`CE-INFRA-SOLVER`); sandbox crash (`CE-INFRA-SANDBOX`); Z3 `UNKNOWN`/`TIMEOUT`; missing `OQ-001`/`OQ-012` mapping proof system; repository write conflict (`OQ-009`) |
+| Recovery | Retain prior state (`Unverified` or `Tested`) on `UNKNOWN`/`TIMEOUT`/`MALFORMED`/`CE-INFRA-*`; log failure class separately from candidate faults; do not silently promote or reject; leave `OBL-MAP-001`/`OBL-FUN-001` as `DEFERRED`/`UNRESOLVED` while `OQ-001`/`OQ-012` remain `OPEN` |
+| Verification obligations | Enforce all Section 7.2.4 prohibited transitions; verify strict handling of all 5 `EXT-001` outcomes (`SAT`, `UNSAT`, `UNKNOWN`, `TIMEOUT`, `MALFORMED`); verify counterexample linkage and parent preservation; verify append-only immutability via `MOD-R-005` |
+| Traceability | `SYS-A-05`, Section 7 (`07_verification.md`), `IF-011..014`, `EXT-001`, `DEC-001`, `OQ-001`, `OQ-010`, `OQ-011`, `OQ-012`, `OQ-015`, `OQ-016`, `OQ-017`, `OQ-018`, `ASM-008`, `ASM-009`, `EXP-001`, `EXP-003` |
 
 ### MOD-A-010 — Evaluation
-[PROPOSED] Owner: Phase 3. Purpose: measure runtime, memory, solution quality, scalability under controlled conditions. Expected inputs: candidate, benchmark instance, environment spec. Expected outputs: metrics record with environment and seed. Correctness and efficiency evaluated separately. **EXPANSION REQUIRED.**
+
+| Field | Content |
+|---|---|
+| Owning system | System A (`SYS-A-06`) |
+| Purpose | Measure algorithmic correctness summaries, solution quality, computational performance, discovery efficiency, and reproducibility under controlled, fair benchmarking conditions; produce immutable comparative evaluation records without collapsing correctness and efficiency into one score |
+| Responsibilities | Orchestrate 12-stage evaluation lifecycle (Section 8.2); validate configs/budgets/seeds; manage benchmark instances (`EXT-003`) and baseline specs (`BL-001..005`); delegate sandboxed execution to `MOD-A-011` (contract TBD Section 9); compute `MET-*` catalogue (§8.5); run statistical analysis (§8.6); perform stratified Pareto comparison/ranking (§8.10); build and append immutable `EvaluationRecord`s via `MOD-A-012` (`IF-016` → `IF-007`) |
+| Inputs (typed) | `EvaluationRequest` (`IF-015`: `candidate_genome_ids`, `benchmark_id`, `dataset_ref`, `baseline_ids`, `config`, optional `experiment_id`); `SAGObject` (`IF-004`); `VerificationResult` (`IF-012` from `MOD-R-001`); `EXT-003` dataset instances; raw execution outputs from `MOD-A-011` |
+| Outputs (typed) | `EvaluationRecord` (`IF-016` append to `MOD-R-001`; read back via `IF-017` from `MOD-R-001`); computed `MET-*` values; `StatSummary`; Pareto front & stratified rankings |
+| Preconditions | Candidate `genome_id` and dataset exist in `MOD-R-001`; config/budgets/seeds valid; caller authorized; `MOD-A-011` available for execution dispatch |
+| Postconditions | Every evaluated run is persisted immutably with `schema_id`, `schema_version`, `environment_ref`, seeds, lineage, verification state/scope, failure records, and `integrity_hash`; `optimality_gap` is `null`/`NOT_COMPUTABLE` whenever true optimum is unknown |
+| Dependencies | `MOD-A-001` (`IF-002`); `MOD-A-002` (`IF-004`); `MOD-R-001` (`IF-012` verification reads); `MOD-A-011` (execution dispatch, TBD Section 9); `MOD-A-012` (`IF-007..010`, `IF-016`); `EXT-003` (Benchmark Environment) |
+| Interfaces | `IF-015` (`EvaluationRequest`, provider `MOD-A-010`), `IF-016` (`EvaluationRecordAppend`, provider `MOD-A-010`), `IF-017` (`EvaluationResultRead`, sole provider `MOD-R-001`) |
+| Invariants | `INV-EVAL-001` — correctness/verification state and efficiency metrics remain strictly separate; `INV-EVAL-002` — `MET-COR-004` optimality gap never computed without proven optimal reference (`ASM-011`); `INV-EVAL-003` — `EVAL-INFRA-*` never rejects or penalizes a candidate; `INV-EVAL-004` — evaluation records are immutable and append-only via `MOD-A-012`; `INV-EVAL-005` — no invalid/`Rejected` candidate ranks above a valid candidate on efficiency alone |
+| Failure modes | `EVAL-CAND-*` (invalid output); `EVAL-EXEC-*` (timeout/OOM/crash); `EVAL-INFRA-*` (sandbox/host/storage fault); `EVAL-CFG-*` (invalid config/baseline); `EVAL-DATA-*` (corrupt/missing dataset); `EVAL-MEAS-*` (uncomputable metric); `EVAL-STAT-*` (insufficient/invalid sample) |
+| Recovery | Abort pre-run on `EVAL-CFG-*`/`EVAL-DATA-*`; mark single metric `NOT_COMPUTABLE` on `EVAL-MEAS-*` or test `INAPPLICABLE` on `EVAL-STAT-*`; retry `EVAL-INFRA-*` without penalizing candidate; record suspected candidate invalidity (`EVAL-CAND-*`) inside `EvaluationRecord` and persist via `IF-016` / `MOD-A-012` — the System A Orchestrator reads via `IF-017` and may invoke `MOD-A-009` (`IF-011`). `MOD-A-010` does **not** directly invoke `IF-011` or emit `IF-014` (`CounterexampleRecord`) |
+| Non-responsibilities | Does **not** assign/mutate verification states or run Z3 obligation discharge (`MOD-A-009`); does **not** implement sandbox isolation/security (`MOD-A-011`, Section 9); does **not** perform evolution/PCSM (`MOD-A-007`/`008`); does **not** finalize `EXP-001..006` procedures (Section 14) or full observability stack (Section 15) |
+| Traceability | `SYS-A-06`, Section 8 (`08_evaluation_benchmarking.md`), `IF-012`, `IF-015..017`, `EXT-002`, `EXT-003`, `INV-EVAL-001..005`, `OQ-003..005`, `OQ-009`, `OQ-013..015`, `OQ-018..020`, `ASM-008..011`, `EXP-001..006` |
 
 ### MOD-A-011 — Execution Sandbox
-[PROPOSED] Owner: Phase 3. Purpose: run generated candidates under resource limits and isolation. Expected inputs: executable reference, limits. Expected outputs: execution result and audit log. Container isolation is not a complete security guarantee (per source). **EXPANSION REQUIRED.**
+
+| Field | Content |
+|---|---|
+| Owning system | System A (`SYS-A-07`) |
+| Purpose | Execute generated algorithmic candidates, baseline algorithms, and bounded verification/evaluation runs inside isolated, resource-governed, monitored environments without unnecessary privileges |
+| Responsibilities | Intake/validate `ExecutionRequest` (`IF-018`) with idempotency and digest checks; select approved isolation/resource policy; manage queueing, admission control, and backpressure; stage read-only inputs/artifacts (`IF-006`); run bounded process trees with hard/soft limits; collect bounded stdout/stderr, exit status, and resource measurements; classify outcomes strictly into `EXEC-CAND-*`, `EXEC-CTRL-*`, `EXEC-INFRA-*`; package correlated `ExecutionResult` evidence; execute cleanup, orphan sweeps, and slot quarantine on failure |
+| Non-responsibilities | Does **not** perform formal verification, Z3 checking, or candidate state assignment (`MOD-A-009`); does **not** emit `IF-014` (`CounterexampleRecord`); does **not** orchestrate benchmarks, compute `MET-*`, run statistical tests, or persist `EvaluationRecord` (`MOD-A-010`/`IF-016`); does **not** lock final sandbox runtime vendor before `OQ-008` is resolved |
+| Inputs (typed) | `ExecutionRequest` (`IF-018`: `candidate_genome_id`, `executable_ref`, optional `problem_instance_ref`/`input_artifact_ref`, `execution_mode`, `resource_policy`, `timeout_policy`, `output_policy`, `repro_metadata`, `isolation_profile_id`); `ExecutableReference` (`IF-006` from `MOD-A-005`); cancel requests (`IF-020`) |
+| Outputs (typed) | `ExecutionResult` (`IF-019`: `execution_id`, `request_id`, `correlation_id`, digests, `environment_fingerprint`, `terminal_state`, `exit_status`, bounded stdout/stderr/result refs, `resource_measurements`, `failure_code`, `cleanup_status`, `integrity_hash`) |
+| Preconditions | Validated, authorized `ExecutionRequest`; approved `isolation_profile_id`; verified artifact/input content digests; available worker capacity |
+| Postconditions | Every admitted execution ends in one terminal state (`COMPLETED`, `FAILED`, `TIMED_OUT`, `RESOURCE_EXCEEDED`, `CANCELLED`) with `cleanup_status` recorded, correlated evidence packaged, and zero mutation to candidate verification state |
+| Dependencies | `MOD-A-005` (`IF-006` executable ref); `MOD-A-012` (artifact/log persistence); `EXT-002` (Sandbox Runtime, tech TBD under `OQ-008`) |
+| Interfaces (proposed) | `IF-018` (`ExecutionDispatch`, provider `MOD-A-011`); `IF-019` (`ExecutionStatusRead`, provider `MOD-A-011`); `IF-020` (`ExecutionCancel`, provider `MOD-A-011`) — all `[PROPOSED]` pending `OQ-015` |
+| Relationship with `MOD-A-009` & `MOD-A-010` | Serves both `MOD-A-009` (verification test runs) and `MOD-A-010` (benchmark/baseline runs) strictly as an execution boundary via `IF-018..020`; neither duplicates their orchestration or state ownership |
+| Invariants | `INV-EXEC-001..010` (Section 9.14): validated request only; isolated boundary; deny-all network & host FS write; explicit resource/timeout caps; no silent failure drop; full correlation IDs; zero verification-state mutation or `IF-014` emission; mandatory cleanup attempt; `EXEC-INFRA-*` never auto-rejects candidates |
+| Failure modes | `EXEC-CAND-*` (exception, bad exit, invalid output, contract violation, suspected non-termination); `EXEC-CTRL-*` (wall/CPU timeout, mem/proc/thread/FD/disk/output cap, net denied, cancel, supervisor kill); `EXEC-INFRA-*` (sandbox unavailable, worker crash, host resource, storage, artifact fetch, provisioning, enforcement, cleanup failure) |
+| Recovery | Auto-retry **only** `EXEC-INFRA-*` up to policy `max_infra_retries` (`OQ-021`); force-kill process tree on timeout/limit/cancel; quarantine worker slot on `EXEC-INFRA-CLEANUP` while preserving partial evidence; reconcile in-flight runs on host restart |
+| Observability | Emits structured lifecycle, resource-limit, safety, infra, and cleanup events correlated by `correlation_id`, `execution_id`, and `request_id` for Section 15 |
+| Traceability | `SYS-A-07`, Section 9 (`09_execution_safety.md`), `EXT-002`, `IF-006`, `IF-018..020`, `INV-EXEC-001..010`, `THR-001..014`, `OQ-008`, `OQ-014..016`, `OQ-018`, `OQ-019`, `OQ-021`, `OQ-022`, `ASM-010`, `ASM-012`, `ASM-013` |
 
 ---
 
@@ -617,9 +666,17 @@ RC-001, RC-002, OQ-002, OQ-012.
 | MOD-A-006 | MOD-A-001 | read spec | sync |
 | MOD-A-007 | MOD-A-002 | read/write SAG | sync |
 | MOD-A-008 | MOD-A-007 | mutation proposal | sync |
-| MOD-A-009 | MOD-A-008 | obligations input | sync |
-| MOD-A-010 | MOD-A-009 | verified/tested candidate | sync |
-| MOD-A-010 | MOD-A-011 | execution metrics | sync |
+| MOD-A-008 | MOD-A-009 | verification request (`IF-011`) | sync |
+| MOD-A-009 | MOD-A-008 | obligations input (legacy read ref) | sync |
+| MOD-A-009 | MOD-A-011 | execution dispatch (`IF-018..020` `[PROPOSED]`) | async (opt. sync) |
+| MOD-A-009 | MOD-A-012 | append evidence & counterexamples (`IF-013`, `IF-014`) | sync |
+| MOD-A-010 | MOD-R-001 | read verification state (`IF-012`) | sync |
+| MOD-A-010 | MOD-A-011 | execution dispatch (`IF-018..020` `[PROPOSED]`) | async (opt. sync) |
+| MOD-A-010 | MOD-A-012 | append evaluation records (`IF-016`) | sync |
+| MOD-A-011 | MOD-A-012 | artifact/log/audit persistence | sync |
+| System A Orchestrator (§3.1 diagram; no module ID assigned) | MOD-R-001 | read persisted evaluation records (`IF-017`) | sync |
+| System A Orchestrator (§3.1 diagram; no module ID assigned) | MOD-A-009 | initiate verification request (`IF-011`) | sync |
+| MOD-A-007 | MOD-R-001 | read evaluation records (`IF-017`) | sync |
 | MOD-A-012 | MOD-R-001..005 | all repository ops | sync |
 | MOD-B-001..005 | MOD-B-006 | all repository writes | sync via adapter |
 | MOD-B-006 | MOD-R-001..005 | all repository ops | sync |
@@ -643,6 +700,16 @@ RC-001, RC-002, OQ-002, OQ-012.
 | IF-008 | ArtifactRead | MOD-R-001 | MOD-A-012, MOD-B-006 |
 | IF-009 | AuthorizationCheck | MOD-R-004 | MOD-R-001 |
 | IF-010 | IntegrityCheck | MOD-R-005 | MOD-R-001 |
+| IF-011 | VerificationRequest | MOD-A-009 | System A Orchestrator (§3.1 diagram; no module ID assigned), MOD-A-008 |
+| IF-012 | VerificationResultRead | MOD-R-001 | MOD-A-010, MOD-A-007, MOD-A-012, MOD-B-006 (read-only via repo) |
+| IF-013 | VerificationEvidenceAppend | MOD-A-009 | MOD-A-012 |
+| IF-014 | CounterexampleRecord | MOD-A-009 | MOD-A-012 (read by MOD-A-007, MOD-A-008, MOD-A-010 via repo) |
+| IF-015 | EvaluationRequest | MOD-A-010 | System A Orchestrator (§3.1 diagram; no module ID assigned), MOD-A-007 |
+| IF-016 | EvaluationRecordAppend | MOD-A-010 | MOD-A-012 |
+| IF-017 | EvaluationResultRead | MOD-R-001 | System A Orchestrator (§3.1 diagram; no module ID assigned), MOD-A-007, MOD-A-012, MOD-B-006 (read-only via repo) |
+| IF-018 | ExecutionDispatch `[PROPOSED]` | MOD-A-011 | MOD-A-009, MOD-A-010 |
+| IF-019 | ExecutionStatusRead `[PROPOSED]` | MOD-A-011 | MOD-A-009, MOD-A-010 |
+| IF-020 | ExecutionCancel `[PROPOSED]` | MOD-A-011 | MOD-A-009, MOD-A-010, ACT-002 (Operator) |
 
 Every interface above references a contract following the standard in Section 6.1 of the master prompt: name, ID, owner, purpose, typed input, typed output, preconditions, postconditions, error cases, side effects, dependencies, verification obligations.
 

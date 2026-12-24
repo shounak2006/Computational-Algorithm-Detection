@@ -1,4 +1,4 @@
-﻿# Section 18 — Open Questions and Decisions Log
+# Section 18 — Open Questions and Decisions Log
 
 **Section owner:** Phase 1 (Taha) initial consolidation; final owner Phase 5  
 **Scope:** Consolidates all [OPEN QUESTION] and [ASSUMPTION] items raised in Sections 0, 1, 2, 3, 5, 17, 4 and any subsequent phase contributions.  
@@ -200,6 +200,114 @@
 - **Decision owner:** Taha + Phase 3 owner.
 - **Status:** OPEN.
 
+### OQ-017 — Downward verification-state revocation transitions (`T6`, `T7`)
+- **Question:** Should the verification state machine formally permit downward revocation transitions from `Verified` (`T6`: `Verified → Rejected` on sound counterexample; `T7`: `Verified → Unverified` on invalidated proof/solver artifact without candidate fault)?
+- **Why it matters:** Phase 1 freezes the four state names (`Verified`, `Tested`, `Unverified`, `Rejected`) but does not specify transition revocation semantics if a soundness flaw or hash mismatch is discovered after verification.
+- **Affected subsystem:** System A — `MOD-A-009`; Section 7.2.
+- **Source references:** `docs/design/05_sag_formal_specification.md` §5.10; `docs/design/07_verification.md` §7.2.3.
+- **Available options:** (A) Permit both `T6` and `T7` with immutable audit trail. (B) Permit only `T6` (`Verified → Rejected`). (C) Keep `Verified` immutable and issue a new replacement `genome_id` for revocations.
+- **Trade-offs:** A maximizes audit accuracy while separating candidate faults from artifact corruption. C keeps states strictly monotonic but requires deprecation pointers.
+- **Recommendation:** A `[PROPOSED]`.
+- **Evidence required:** Reviewer sign-off on Section 7.2.3 state-transition table.
+- **Decision owner:** Taha + Phase 3 owner.
+- **Status:** OPEN.
+
+### OQ-018 — Non-termination (`CE-CAND-TERM`) rejection policy
+- **Question:** Should a confirmed timeout or suspected non-termination witness (`CE-CAND-TERM`) transition a candidate to `Rejected`, or remain `Unverified`/`Tested` until a termination proof violation is established?
+- **Why it matters:** Wall-clock timeout alone can reflect resource limits or slow valid algorithms rather than mathematical non-termination.
+- **Affected subsystem:** System A — `MOD-A-009`, `MOD-A-011`; Section 7.7.2, Section 9.
+- **Source references:** `docs/design/05_sag_formal_specification.md` §5.6 (`INV-TERM`); `docs/design/07_verification.md` §7.7.2.
+- **Available options:** (A) Never reject on timeout alone; keep `Unverified`/`Tested` unless non-termination is formally witnessed. (B) Reject after exceeding a hard domain-specific time budget.
+- **Trade-offs:** A preserves formal soundness. B simplifies search pruning but conflates slowness with incorrectness.
+- **Recommendation:** A `[PROPOSED]`.
+- **Evidence required:** Policy alignment between Section 7 and Section 9 execution limits.
+- **Decision owner:** Phase 3 owner.
+- **Status:** OPEN.
+
+### OQ-019 — Statistical test selection, sample sizes, and correction thresholds
+- **Question:** What exact repetition counts, statistical hypothesis tests (e.g., Wilcoxon signed-rank vs paired $t$-test vs permutation test), significance level ($\alpha$), and multiple-comparison correction (e.g., Holm–Bonferroni) should govern benchmark comparisons?
+- **Why it matters:** Without pre-registered statistical parameters, `EXP-005` and `EXP-006` risk post-hoc test selection bias or underpowered comparisons.
+- **Affected subsystem:** System A — `MOD-A-010`; Section 8.6, Section 14.
+- **Source references:** `docs/design/08_evaluation_benchmarking.md` §8.6.
+- **Available options:** (A) Non-parametric paired tests (e.g., Wilcoxon signed-rank) with Holm–Bonferroni correction and bootstrap CIs. (B) Parametric paired $t$-tests when normality holds. (C) Effect-size + CI reporting without binary $p$-value cutoffs.
+- **Trade-offs:** A avoids normality assumptions. B has higher power under normality. C avoids $p$-hacking pressure.
+- **Recommendation:** A combined with effect-size & CI reporting `[PROPOSED]`.
+- **Evidence required:** Pre-registration inside Section 14 experiment specifications.
+- **Decision owner:** Phase 3 owner.
+- **Status:** OPEN.
+
+### OQ-020 — Benchmark instance difficulty classification & adversarial generators
+- **Question:** What formal criteria classify MVC benchmark instances into Small / Medium / Large / Adversarial tiers, and which specific adversarial graph generators should be standardized?
+- **Why it matters:** Reproducible benchmarking and fair comparison (`EXP-005`) require objective tier boundaries rather than ad-hoc instance labeling.
+- **Affected subsystem:** System A — `MOD-A-010`; Section 8.3, Section 14.
+- **Source references:** `docs/design/08_evaluation_benchmarking.md` §8.3.1.
+- **Available options:** (A) Define tiers by exact $|V|, |E|$, and edge density thresholds plus exact-solver tractability. (B) Define tiers purely by literature benchmark suite origin.
+- **Trade-offs:** A is transparent and generator-agnostic; B aligns directly with published suites.
+- **Recommendation:** A paired with pinned `OQ-013` dataset choices `[PROPOSED]`.
+- **Evidence required:** Finalized `OQ-013` dataset manifest and tier definitions.
+- **Decision owner:** Phase 3 owner.
+- **Status:** OPEN.
+
+### OQ-021 — Default execution resource limits, concurrency caps, and infra-retry policy
+- **Question:** What concrete numerical defaults should govern MVP execution profiles (`wall_clock_timeout_ms`, `cpu_timeout_ms`, memory/PID/FD/disk/output caps, `max_queue_depth`, `max_queue_wait_ms`, and `max_infra_retries`)?
+- **Why it matters:** Section 9 intentionally avoids inventing universal numerical limits; concrete defaults are needed before sandbox implementation and reproducible MVP benchmarking.
+- **Affected subsystem:** System A — `MOD-A-011`; Section 9.5, 9.10, Section 14.
+- **Source references:** `docs/design/09_execution_safety.md` §9.2, §9.5, §9.10.
+- **Available options:** (A) Derive conservative profile defaults from pinned `OQ-014` MVP hardware. (B) Separate profiles per workload (`VERIFICATION_TEST` vs `BENCHMARK_RUN`).
+- **Trade-offs:** A is simpler; B prevents slow benchmarks from starving short verification checks.
+- **Recommendation:** B anchored to `OQ-014` hardware `[PROPOSED]`.
+- **Evidence required:** Measured baseline resource profiles on MVP hardware.
+- **Decision owner:** Phase 3 owner.
+- **Status:** OPEN.
+
+### OQ-022 — Raw execution stdout/stderr artifact retention policy
+- **Question:** How long should raw `stdout`/`stderr` and partial-failure execution artifacts be retained, and what compression/archival tier applies?
+- **Why it matters:** Unbounded retention risks storage exhaustion while premature deletion undermines auditability and failure reproduction.
+- **Affected subsystem:** System A — `MOD-A-011`, Shared Repository (`MOD-R-001`); Section 9.8, Section 15.
+- **Source references:** `docs/design/09_execution_safety.md` §9.8, §9.11.
+- **Available options:** (A) Retain digests indefinitely + raw logs for a fixed window (exceptions for counterexamples). (B) Retain all bounded artifacts indefinitely for MVP.
+- **Trade-offs:** A manages storage growth; B maximizes full audit replayability on small MVP datasets.
+- **Recommendation:** B for small MVP runs, transitioning to A post-MVP `[PROPOSED]`.
+- **Evidence required:** Expected MVP storage footprint estimate and Section 15 retention policy.
+- **Decision owner:** Phase 3 owner + Phase 5 owner.
+- **Status:** OPEN.
+
+### OQ-023 — Search-budget parity unit & stopping criteria for `EXP-001..003`
+- **Question:** What canonical search-budget unit (wall-clock time, CPU-ms, or candidate-evaluation count — and how to account for Z3 solver overhead in `EXP-003`) should equalize treatment and control conditions in `EXP-001`, `EXP-002`, and `EXP-003`?
+- **Why it matters:** Unequal or inconsistent budget accounting creates internal-validity bias (`TV-001`) and can artificially favor either proof-guided or unguided search.
+- **Affected subsystem:** System A — `MOD-A-010`, `MOD-A-011`; Section 14.2–14.4.
+- **Source references:** `docs/design/14_experiment_program.md` §14.2, §14.3, §14.4, §14.12 (`TV-001`).
+- **Available options:** (A) Total wall-clock budget including solver time. (B) Total CPU-ms budget including solver CPU. (C) Fixed evaluation count supplemented by wall-clock cap.
+- **Trade-offs:** A is realistic for end-to-end throughput; B reduces hardware noise slightly; C isolates sample efficiency while hiding solver cost unless reported alongside.
+- **Recommendation:** A + report evaluation count and solver time separately `[PROPOSED]`.
+- **Evidence required:** Pre-registered parity specification prior to running `EXP-001..003`.
+- **Decision owner:** Phase 3 owner.
+- **Status:** OPEN.
+
+### OQ-024 — Canonical identifier format and generation scheme
+- **Question:** What canonical format, prefixing convention, and generation scheme (e.g., UUIDv4/v7, ULID, or scoped sequential IDs) should govern `event_id`, `correlation_id`, `run_id`, and `audit_id` across modules?
+- **Why it matters:** Consistent identifier formats prevent collisions (`OBS-THR-003`), simplify cross-module correlation, and enable reliable schema validation.
+- **Affected subsystem:** Cross-cutting System A / Shared Repository; Section 15.5.
+- **Source references:** `docs/design/15_observability_reproducibility.md` §15.5, §15.16 (`OBS-THR-003`).
+- **Available options:** (A) Time-ordered globally unique IDs (e.g., ULID/UUIDv7) with type prefixes. (B) Random UUIDv4 with type prefixes. (C) Repository-assigned scoped sequential IDs.
+- **Trade-offs:** A supports chronological sorting; B is simplest; C is compact but creates coordinator coupling.
+- **Recommendation:** A `[PROPOSED]`.
+- **Evidence required:** Agreement between Phase 1–5 owners prior to implementation.
+- **Decision owner:** Phase 3 owner + Phase 5 owner.
+- **Status:** OPEN.
+
+### OQ-025 — Operational observability backend, retention, and cryptographic signing
+- **Question:** What operational log/trace backend and retention duration (separate from `OQ-022` raw `stdout`/`stderr`) should be adopted, and is cryptographic signing / WORM storage required for audit integrity beyond hash-verified append-only repository semantics?
+- **Why it matters:** Section 15 intentionally avoids inventing infrastructure products, retention periods, or unbacked tamper-proof claims.
+- **Affected subsystem:** Cross-cutting System A / Shared Repository (`MOD-R-001..005`); Section 15.3, 15.13, 15.16.
+- **Source references:** `docs/design/15_observability_reproducibility.md` §15.3, §15.13, §15.16 (`OBS-THR-001`).
+- **Available options:** (A) Structured local/repository-backed logs + content hashes for MVP. (B) Dedicated observability stack + WORM/signed audit logs post-MVP.
+- **Trade-offs:** A minimizes MVP complexity; B strengthens tamper resistance and queryability at higher operational cost.
+- **Recommendation:** A for MVP, evaluating B post-MVP `[PROPOSED]`.
+- **Evidence required:** Operational storage estimate and security review.
+- **Decision owner:** Phase 3 owner + Phase 5 owner.
+- **Status:** OPEN.
+
 ---
 
 ## 18.2 Assumptions register
@@ -213,6 +321,14 @@
 | ASM-005 | The proposed SAG tuple and typing rules are a starting formalisation, subject to OQ-010 and OQ-011 | Section 5.1 | Active |
 | ASM-006 | Phase 1 deliverable is the design documents and repository scaffold; implementation begins in original Phase 1/2 tasks | Section 17 | Active |
 | ASM-007 | Module IDs are stable once assigned; expanding a module does not create a new ID | Section 4.9 | Active |
+| ASM-008 | The MVC deterministic feasibility checker is treated as a trusted, independently unit-tested oracle for `OBL-FEA-001` | Section 7.3, 7.4 | Active |
+| ASM-009 | Bounded optimality claims require an independent exact oracle or Z3 `Optimize`/`UNSAT` refutation certificate with pinned solver version | Section 7.4, 7.6 | Active |
+| ASM-010 | Wall-clock timing and peak memory measurements are environment-bound and non-portable across unpinned hardware | Section 8.5, 8.7, 8.8 | Active |
+| ASM-011 | Heuristic baselines (`BL-001..003`) are not assumed optimal; `MET-COR-004` optimality gap requires a proven optimal reference | Section 8.4, 8.5 | Active |
+| ASM-012 | Host OS/hypervisor beneath the configured sandbox runtime is operated by trusted `ACT-002` personnel under baseline patch management | Section 9.4, 9.6 | Active |
+| ASM-013 | Deterministic candidate execution under pinned seeds/digests does not guarantee identical wall-clock timings or bitwise reproducibility across heterogeneous hardware/OS environments | Section 9.12 | Active |
+| ASM-014 | Pre-registered experiment configs, splits, and seed lists are frozen prior to execution and stored immutably in `MOD-R-001` | Section 14.1, 14.10, 14.12 | Active |
+| ASM-015 | Participating execution, verification, and evaluation hosts maintain reasonably synchronized UTC system clocks for coarse event ordering, while causal ordering relies on explicit parent/request/lineage references | Section 15.7, 15.16, 15.17 | Active |
 
 [REQUIREMENT] An assumption stays active until a DEC-xxx entry cites evidence and changes its status to `Resolved` or `Refuted`.
 
