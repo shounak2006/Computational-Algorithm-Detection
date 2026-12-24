@@ -31,8 +31,7 @@
 - **Recommendation:** A initially [PROPOSED] (Z3 is source-recommended).
 - **Evidence required:** One MVC feasibility constraint encoded and solved; one PCSM rejection flow worked through.
 - **Decision owner:** Phase 2 owner.
-- **Status:** OPEN.
-
+- **Status:** CLOSED (DEC-001).
 ### OQ-003 — CDAT transfer-success criteria
 - **Question:** What evidence qualifies as a "successful" cross-domain transfer?
 - **Why it matters:** Source says "do not claim cross-domain generalization based on one successful example". Without formal criteria, EXP-004 is unfalsifiable.
@@ -243,7 +242,7 @@ No contradictory statements were identified during Phase 1.
 | Complete SAG node/edge grammar | Blocks final mutation operator and obligation design | OQ-010 |
 | Complete SAG type system | Blocks well-formedness completeness | OQ-011 |
 | Semantics-preservation proof obligations | Blocks Verified status for mapping | OQ-001, OQ-012 |
-| PCSM constraint language | Blocks PCSM implementation | OQ-002 |
+| PCSM constraint language | Resolved for the MVC demonstrator by DEC-001; broader constraint-language support remains outside the current decision. | OQ-002 |
 | CDAT transfer-success criteria | Blocks EXP-004 falsifiability | OQ-003 |
 | DSM retrieval policy | Blocks DSM implementation | OQ-004 |
 | SADC adaptation policy | Blocks SADC implementation | OQ-005 |
@@ -265,11 +264,23 @@ No contradictory statements were identified during Phase 1.
 
 ## 18.6 Decisions register
 
-**No decisions are registered yet.**
+### DEC-001 — Adopt SMT-LIB via Z3 for PCSM Constraints
+
+- **Decision ID:** DEC-001
+- **Decision statement:** Adopt Option A (SMT-LIB expressions evaluated using Z3) as the constraint representation and evaluation approach for the MVC demonstrator in PCSM.
+- **Evidence reference:**
+  - `experiments/phase2/experiment_01_mvc_z3.md`
+  - `experiments/phase2/experiment_02_pcsm_rejection.md`
+  - `experiments/phase2/experiment_03_smtlib_test.md`
+- **Source reference:** `docs/design/06_evolution_and_pcsm.md`, Section 6.6.
+- **Affected sections:** Section 6.6; MOD-A-008 in `docs/design/04_module_register.md`.
+- **Affected OQs closed:** OQ-002.
+- **Decision owner:** Phase 2 owner.
+- **Date:** 2026-12-24
 
 [REQUIREMENT] A DEC-xxx entry must include: decision ID, decision statement, evidence reference, source reference, affected sections, affected OQs closed (if any), decision owner, date.
 
-Phase 1 did not close any OQ. First decisions expected from Phase 2 (PCSM constraint language, mutation operator vocabulary) and Phase 3 (verification obligation taxonomy, Z3 encoding scope).
+Phase 1 did not close any OQ. Phase 2 has closed OQ-002 through DEC-001. Further decisions are expected from Phase 2 (mutation operator vocabulary) and Phase 3 (verification obligation taxonomy, Z3 encoding scope).
 
 ---
 
@@ -287,4 +298,4 @@ Phase 1 did not close any OQ. First decisions expected from Phase 2 (PCSM constr
 
 **Open questions:** none new in this consolidation beyond the 16 listed.  
 **Assumptions introduced:** none new beyond ASM-007.  
-**Traceability:** OQ-001..016, ASM-001..007, DEC (none), Sections 0, 1, 2, 3, 4, 5, 17.
+**Traceability:** OQ-001..016, ASM-001..007, DEC-001, Sections 0, 1, 2, 3, 4, 5, 6, 17.

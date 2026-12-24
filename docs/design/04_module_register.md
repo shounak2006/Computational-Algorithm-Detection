@@ -16,9 +16,9 @@
 | MOD-A-003 | SAG Serialization | System A | Phase 1 (Taha) | Detailed |
 | MOD-A-004 | SAG Validation | System A | Phase 1 (Taha) | Detailed |
 | MOD-A-005 | SAG-to-Executable Mapping | System A | Phase 1 (Taha) | Detailed |
-| MOD-A-006 | Candidate Synthesis | System A | Phase 2 | EXPANSION REQUIRED |
-| MOD-A-007 | Evolution and Mutation | System A | Phase 2 | EXPANSION REQUIRED |
-| MOD-A-008 | Proof-Constrained Structural Mutation (PCSM) | System A | Phase 2 | EXPANSION REQUIRED |
+| MOD-A-006 | Candidate Synthesis | System A | Phase 2 | Detailed |
+| MOD-A-007 | Evolution and Mutation | System A | Phase 2 | Detailed |
+| MOD-A-008 | Proof-Constrained Structural Mutation (PCSM) | System A | Phase 2 | Detailed |
 | MOD-A-009 | Verification | System A | Phase 3 | EXPANSION REQUIRED |
 | MOD-A-010 | Evaluation | System A | Phase 3 | EXPANSION REQUIRED |
 | MOD-A-011 | Execution Sandbox | System A | Phase 3 | EXPANSION REQUIRED |
@@ -265,16 +265,307 @@
 
 ---
 
-## 4.4 System A — Phase 2 module stubs (EXPANSION REQUIRED)
+## 4.4 System A — Phase 2 detailed module contracts
+
 
 ### MOD-A-006 — Candidate Synthesis
-[PROPOSED] Owner: Phase 2. Purpose: generate candidate SAGs from a valid problem specification. Expected inputs: `ProblemSpecification`, generation policy. Expected outputs: `SAGObject` list with provenance. Must expose generation-method selector interface for SADC (Phase 5). **EXPANSION REQUIRED — full contract in Phase 2 deliverable.**
+
+**Owning System:** SYS-A-03 — Synthesis and Evolution
+
+**Purpose:**
+
+Generate an initial population of candidate Semantic Algorithm
+Genomes (SAGs) from a valid ProblemSpecification.
+
+**Responsibilities:**
+
+1. Receive a valid ProblemSpecification.
+2. Read the candidate-generation policy.
+3. Generate one or more candidate SAGs.
+4. Assign a unique genome identifier to each candidate.
+5. Record generation provenance.
+6. Submit generated candidates for SAG validation.
+7. Return candidate SAGs with their provenance information.
+
+**Inputs (typed):**
+
+| Input | Type | Description |
+|---|---|---|
+| ProblemSpecification | ProblemSpec | Valid MVC problem definition |
+| GenerationPolicy | Configuration | Candidate-generation configuration |
+
+**Outputs (typed):**
+
+| Output | Type | Description |
+|---|---|---|
+| CandidatePopulation | SAGObject[] | Generated candidate SAGs |
+| ProvenanceRecords | Provenance[] | Generation history of each candidate |
+
+**Preconditions:**
+
+1. ProblemSpecification must be valid.
+2. The requested problem domain must be supported.
+3. GenerationPolicy must be available.
+4. The SAG representation contract must be accessible.
+
+**Postconditions:**
+
+1. Every generated candidate must have a SAG representation.
+2. Every candidate must have a unique genome identifier.
+3. Every candidate must contain provenance information.
+4. Generated candidates must be submitted for structural validation.
+5. Invalid candidates must not be silently accepted.
+
+**Dependencies:**
+
+- MOD-A-001 — Problem Understanding
+- MOD-A-002 — SAG Representation
+- MOD-A-004 — SAG Validation
+- IF-002 — ProblemSpecRead
+
+**Invariants:**
+
+1. Candidate generation operates on SAG structures.
+2. Candidate generation must not directly generate or mutate source-code strings.
+3. Every candidate must preserve its generation provenance.
+4. MVP candidate synthesis is restricted to MVC.
+
+**Failure Modes:**
+
+- Invalid ProblemSpecification.
+- Unsupported problem domain.
+- Missing GenerationPolicy.
+- Candidate generation failure.
+- Invalid SAG structure.
+
+**Recovery:**
+
+Reject invalid problem specifications and unsupported domains.
+Record generation failures.
+Do not return failed or invalid candidates as valid candidates.
+
+**Verification Obligations:**
+
+1. Verify generation from a valid MVC specification.
+2. Verify rejection of unsupported problem domains.
+3. Verify unique genome identifiers.
+4. Verify provenance completeness.
+5. Verify that generated candidates pass through SAG validation.
+
+**Traceability:**
+
+MOD-A-006, SYS-A-03, MOD-A-001, MOD-A-002,
+MOD-A-004, IF-002, RC-001, REQ-MVC-001.
+
+
 
 ### MOD-A-007 — Evolution and Mutation
-[PROPOSED] Owner: Phase 2. Purpose: apply typed mutation operators (node, edge, subgraph, crossover) to SAGs. Expected inputs: candidate population, fitness vector. Expected outputs: new candidate SAGs with lineage. Must operate on SAG, not source-code strings. **EXPANSION REQUIRED.**
+
+**Owning System:** SYS-A-03 — Synthesis and Evolution
+
+**Purpose:**
+
+Evolve a population of candidate Semantic Algorithm Genomes (SAGs)
+through structural mutation and crossover operations.
+
+**Responsibilities:**
+
+1. Receive a population of candidate SAGs.
+2. Receive the corresponding fitness information.
+3. Select candidates for evolutionary operations.
+4. Apply supported structural mutation operators.
+5. Apply crossover between compatible parent SAGs.
+6. Generate mutation proposals for PCSM evaluation.
+7. Record parent-child relationships and evolutionary history.
+8. Pass proposed mutations to MOD-A-008.
+
+**Inputs (typed):**
+
+| Input | Type | Description |
+|---|---|---|
+| CandidatePopulation | SAGObject[] | Existing candidate population |
+| FitnessVector | Fitness[] | Fitness information associated with candidates |
+| EvolutionPolicy | Configuration | Selection and evolutionary operation settings |
+
+**Outputs (typed):**
+
+| Output | Type | Description |
+|---|---|---|
+| MutationProposals | MutationProposal[] | Proposed structural changes |
+| CandidateLineage | Lineage[] | Parent and operation information |
+
+**Preconditions:**
+
+1. Parent candidates must have valid SAG representations.
+2. Fitness information must correspond to the supplied candidates.
+3. The selected mutation operator must be supported.
+4. Crossover parents must be compatible with the selected operation.
+5. The evolution policy must be available.
+
+**Postconditions:**
+
+1. Every mutation proposal must identify its parent candidate.
+2. Every proposal must describe the intended structural change.
+3. Every generated candidate must receive a unique genome identifier.
+4. Every generated candidate must preserve lineage information.
+5. Proposals requiring constraint evaluation must be passed to MOD-A-008.
+6. No proposal may automatically be marked Verified.
+
+**Dependencies:**
+
+- MOD-A-002 — SAG Representation
+- MOD-A-004 — SAG Validation
+- MOD-A-006 — Candidate Synthesis
+- MOD-A-008 — Proof-Constrained Structural Mutation
+- IF-004 — SAGRead
+- IF-005 — SAGValidate
+
+**Invariants:**
+
+1. Evolutionary operations must modify SAG structures, not source-code strings.
+2. Parent candidates must remain identifiable.
+3. Every mutation must preserve lineage information.
+4. Crossover must identify both parent candidates.
+5. Proposed mutations must undergo applicable structural and invariant checks.
+
+**Failure Modes:**
+
+- Invalid parent SAG.
+- Missing or inconsistent fitness information.
+- Unsupported mutation operator.
+- Incompatible crossover parents.
+- Mutation proposal generation failure.
+
+**Recovery:**
+
+Reject invalid parent candidates.
+Reject incompatible crossover operations.
+Record failed evolutionary operations.
+Do not silently accept invalid mutation proposals.
+
+**Verification Obligations:**
+
+1. Verify that mutation operators modify SAG structures.
+2. Verify that every mutation identifies its parent.
+3. Verify that crossover records both parents.
+4. Verify that incompatible crossover operations are rejected.
+5. Verify that lineage is preserved.
+6. Verify that proposals requiring proof constraints reach MOD-A-008.
+
+**Traceability:**
+
+MOD-A-007, SYS-A-03, MOD-A-002, MOD-A-004,
+MOD-A-006, MOD-A-008, IF-004, IF-005,
+RC-001, RC-002.
+
+
 
 ### MOD-A-008 — Proof-Constrained Structural Mutation (PCSM)
-[PROPOSED] Owner: Phase 2. Purpose: apply constraint-guided mutation, generate proof obligations, reject invalid mutations. Expected inputs: mutation proposal, affected invariants. Expected outputs: accepted/rejected mutation with obligation list. Must reference verification obligation taxonomy from MOD-A-009. **EXPANSION REQUIRED.**
+
+**Owning System:** SYS-A-04 — Proof-Constrained Mutation
+
+**Purpose:**
+
+Evaluate proposed structural mutations against applicable SAG
+constraints and invariants before accepting or rejecting them.
+
+**Responsibilities:**
+
+1. Receive mutation proposals from MOD-A-007.
+2. Identify the SAG nodes and edges affected by each mutation.
+3. Identify the invariants affected by the proposed change.
+4. Generate proof obligations for applicable constraints.
+5. Encode supported constraints using SMT-LIB.
+6. Evaluate constraints using the Z3 solver.
+7. Accept, reject, or mark mutations as unresolved based on evaluation results.
+8. Record solver results and supporting evidence.
+9. Preserve the original parent SAG when a mutation is rejected.
+10. Pass accepted candidates to the appropriate verification stage.
+
+**Inputs (typed):**
+
+| Input | Type | Description |
+|---|---|---|
+| MutationProposal | MutationProposal | Proposed structural change |
+| ParentSAG | SAGObject | Original candidate before mutation |
+| AffectedInvariants | Invariant[] | Invariants affected by the mutation |
+| ConstraintSet | Constraint[] | Applicable structural and mathematical constraints |
+
+**Outputs (typed):**
+
+| Output | Type | Description |
+|---|---|---|
+| MutationDecision | Accepted / Rejected / Unresolved | Evaluation decision |
+| ProofObligationList | ProofObligation[] | Generated proof obligations |
+| EvaluationEvidence | Evidence[] | Solver and evaluation evidence |
+| ResultingSAG | SAGObject | Updated candidate when accepted |
+
+**Preconditions:**
+
+1. MutationProposal must identify its parent SAG.
+2. ParentSAG must have a valid SAG representation.
+3. Applicable constraints and invariants must be identifiable.
+4. The constraint evaluation mechanism must be available.
+
+**Postconditions:**
+
+1. Every evaluated mutation must have a recorded decision.
+2. Every mandatory constraint must be evaluated or reported unresolved.
+3. Mutations violating mandatory constraints must be rejected.
+4. Unresolved proof obligations must not be treated as satisfied.
+5. Accepted mutations must preserve provenance and lineage.
+6. Constraint evaluation must not automatically mark an executable candidate Verified.
+
+**Dependencies:**
+
+- MOD-A-002 — SAG Representation
+- MOD-A-004 — SAG Validation
+- MOD-A-007 — Evolution and Mutation
+- MOD-A-009 — Verification
+- IF-005 — SAGValidate
+- Z3 Constraint Evaluation Engine
+
+**Invariants:**
+
+1. Mandatory structural constraints must be checked before acceptance.
+2. MVC feasibility must be preserved for the MVC demonstrator.
+3. Rejected mutations must not modify their parent SAG.
+4. Unresolved solver results must not be considered successful proofs.
+5. Every mutation decision must have supporting evidence.
+6. Solver verification of encoded constraints must not be treated as proof of arbitrary executable correctness.
+
+**Failure Modes:**
+
+- Affected invariants cannot be identified.
+- Constraint encoding fails.
+- Solver execution fails.
+- A mandatory constraint is violated.
+- Solver returns unknown.
+- Required proof obligations are missing.
+
+**Recovery:**
+
+Reject mutations that violate mandatory constraints.
+Keep inconclusive evaluations unresolved.
+Record solver failures.
+Preserve the original parent SAG when evaluation fails or a mutation is rejected.
+
+**Verification Obligations:**
+
+1. Verify identification of affected invariants.
+2. Verify generation of required proof obligations.
+3. Verify rejection of MVC-infeasible mutations.
+4. Verify that unresolved solver results do not cause acceptance.
+5. Verify that rejected mutations preserve their parent SAG.
+6. Verify preservation of provenance and lineage.
+7. Verify that solver evidence does not automatically establish executable correctness.
+
+**Traceability:**
+
+MOD-A-008, SYS-A-04, MOD-A-002, MOD-A-004,
+MOD-A-007, MOD-A-009, IF-005,
+RC-001, RC-002, OQ-002, OQ-012.
+
 
 ---
 
