@@ -21,15 +21,25 @@ New contributors: start with `docs/design/19_phase1_handoff_freeze.md`.
 | 19 | `docs/design/19_phase1_self_review.md` | QA and adversarial review of Phase 1 |
 | 19 | `docs/design/19_phase1_handoff_freeze.md` | Handoff contract for Phases 2–5 |
 
-## Team ownership
+## Team Ownership
 
-| Phase | Owner | Sections |
-|---|---|---|
-| 1 | Taha | 0, 1, 2, 3, 4 (own modules), 5, 17, 18 (initial), 19 |
-| 2 | Person 2 | 4 (MOD-A-006..008), 6 |
-| 3 | Person 3 | 4 (MOD-A-009..011), 7, 8, 9, 14, 15 |
-| 4 | Person 4 | 11, 12 |
-| 5 | Person 5 | 10, 13, 16, 18 (final) |
+| Phase | Team Member | Responsibilities & Contributions |
+|:---:|:---:|---|
+| **Phase 1** | **Taha** | **Foundation & Problem Specification**<br>• Sections 0–5: Project foundation, architecture, subsystem decomposition, module register and SAG formal specification.<br>• Section 17: MVP milestone plan.<br>• Initial Section 18 consolidation.<br>• Phase 1 self-review and handoff freeze. |
+| **Phase 2** | **Apurbo** | **Candidate Generation, Evolution & PCSM**<br>• Section 6: Evolution and Proof-Constrained Structural Mutation (PCSM).<br>• `MOD-A-006`: Candidate Synthesis.<br>• `MOD-A-007`: Evolution and Mutation.<br>• `MOD-A-008`: Proof-Constrained Structural Mutation. |
+| **Phase 3** | **Arnav Sharma** | **Verification, Safe Execution & Evaluation**<br>• Section 7: Verification Design.<br>• Section 8: Evaluation and Benchmarking Design.<br>• Section 9: Execution and Safety Design.<br>• Section 14: Experiment Program (EXP-001–EXP-006).<br>• Section 15: Observability, Auditability and Reproducibility.<br>• `MOD-A-009`: Verification.<br>• `MOD-A-010`: Evaluation.<br>• `MOD-A-011`: Execution Sandbox.<br>• Detailed design, iterative corrections and independent audit coordination across Phase 3 deliverables. |
+| **Phase 4** | **Person 4** | **Research Intelligence & CDAT**<br>• Section 11: Research Intelligence.<br>• Section 12: Cross-Domain Algorithm Transfer (CDAT).<br>• `MOD-B-001–006`: Research Intelligence modules. |
+| **Phase 5** | **Person 5** | **Knowledge Model, DSM, SADC & Final Consolidation**<br>• Section 10: Knowledge and Data Model.<br>• Section 13: Discovery Storage and Memory (DSM) & Self-Adaptive Discovery Controller (SADC).<br>• Section 16: Risks and Mitigations.<br>• Final Section 18 consolidation. |
+
+### Contribution Attribution
+
+- **Taha:** Original Phase 1 foundation, architecture and frozen design specifications.
+- **Apurbo:** Phase 2 candidate synthesis, evolutionary mechanisms and PCSM design.
+- **Arnav Sharma:** Phase 3 verification, execution safety, evaluation, benchmarking and experiment-program design.
+- **Person 4:** Research Intelligence and Cross-Domain Algorithm Transfer.
+- **Person 5:** Knowledge modeling, discovery memory, adaptive control and final project consolidation.
+
+> **Note:** Phase ownership represents design responsibility and documented contributions. Planned design deliverables, implementation status and experimental validation are tracked separately.
 
 ## Evidence labels
 
