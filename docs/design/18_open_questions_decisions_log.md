@@ -308,6 +308,46 @@
 - **Decision owner:** Phase 3 owner + Phase 5 owner.
 - **Status:** OPEN.
 
+### OQ-026..OQ-038 — Consolidated from Phase 4 (`11_research_intelligence.md` §11.12, `12_cdat.md` §12.9)
+
+| ID | Question (concise) | Affected module / section | Owner | Status |
+|---|---|---|---|---|
+| `OQ-026` | Indian Patents Act §3(k) legal boundary for `investigate_patent_potential` | `MOD-B-001`, `MOD-B-005` (§11.3.2, §11.11.4), §20 | Phase 4 + Legal/IP reviewer | `OPEN` |
+| `OQ-027` | Patent provider access, ToS, and API licensing (Google Patents, WIPO, IP India) | `MOD-B-002` (§11.4.1), `EXT-004` | Phase 4 + `ACT-002` | `OPEN` |
+| `OQ-028` | Extraction engine & calibration policy (`span_ref` verification, recall/precision audit) | `MOD-B-003` (§11.6, §11.11.2) | Phase 4 | `OPEN` |
+| `OQ-029` | Exact `INCOMPATIBLE_CONDITIONS` comparison thresholds per domain | `MOD-B-004` (§11.7) | Phase 4 + Phase 3 | `OPEN` |
+| `OQ-030` | Query ambiguity clarification policy (pause vs. flagged assumption) | `MOD-B-001` (§11.2.1) | Phase 4 | `OPEN` |
+| `OQ-031` | Report export formats (Markdown, LaTeX, PDF) & embedded `citation_audit_report` hashes | `MOD-B-005` (§11.9.3) | Phase 4 | `OPEN` |
+| `OQ-032` | Physical schema mapping for System B artifacts into Section 10 *(logical normalization provided in `10_data_model.md` §10.4.3; physical DB DDL deferred)* | `MOD-B-006`, `10_data_model.md`, `13_dsm_sadc.md` | Phase 5 + Phase 4 | `OPEN` *(logical spec supplied)* |
+| `OQ-033` | Concrete target scheduling formulation (Option A/B/C) for `EXP-004` | `domains/scheduling/`, `MOD-A-014`, `EXP-004` | Phase 4 + Phase 3 | `OPEN` |
+| `OQ-034` | Formal ID registration for `prometheus/transfer/` (`MOD-A-013..015`) in `04_module_register.md` | `04_module_register.md`, §12 | Phase 4 + Phase 5 + Taha | `OPEN` *(listed as `[PROPOSED]`)* |
+| `OQ-035` | Structural similarity pre-filter metric for Layer-1 CDAT matching | `MOD-A-014` (§12.4, §12.5) | Phase 4 | `OPEN` |
+| `OQ-036` | Target-domain scheduling primitive library (`N-OP` set) for `MOD-A-015` | `MOD-A-015` (§12.6), `OQ-010`, `OQ-011` | Phase 4 + Phase 2 + Taha | `OPEN` |
+| `OQ-037` | Target-domain scheduling benchmark datasets & difficulty tiers for `EXP-004` | `EXP-004` (§12.8) | Phase 3 + Phase 4 | `OPEN` |
+| `OQ-038` | Multi-pair generalization bar beyond `(MVC → scheduling)` | `RC-003`, `EXP-004`, §20 | Phase 4 + Phase 3 + PI | `OPEN` |
+
+### OQ-039 — Formal ID registration for DSM/SADC (`MOD-A-016..017`, `IF-031..036`)
+- **Question:** Confirm `MOD-A-016` (`prometheus/discovery_memory/` — DSM), `MOD-A-017` (`prometheus/adaptive_controller/` — SADC), and `IF-031..036` as permanent post-MVP System A identifiers in `04_module_register.md`.
+- **Why it matters:** Preserves stable ID governance (`ASM-007`) and avoids collisions with Phase 4's `MOD-A-013..015` and `IF-021..030`.
+- **Affected subsystem:** System A (post-MVP) — `13_dsm_sadc.md`, `04_module_register.md`.
+- **Source references:** `docs/design/13_dsm_sadc.md` §13.1, §13.5.
+- **Available options:** (A) Approve `MOD-A-016..017` and `IF-031..036` as proposed. (B) Group DSM/SADC under a single ID.
+- **Recommendation:** A `[PROPOSED]`.
+- **Evidence required:** Phase 1/Taha + Phase 5 sign-off.
+- **Decision owner:** Taha + Phase 5 owner.
+- **Status:** OPEN.
+
+### OQ-040 — Publication venue selection & post-MVP experimental scope
+- **Question:** Which target venue and experimental scope (MVP-only `RC-001/002` vs. combined with post-MVP `RC-003/004/005`) should anchor the primary manuscript?
+- **Why it matters:** Determines whether `EXP-004` and full `EXP-006` block initial submission or form a follow-on paper.
+- **Affected subsystem:** Publication Plan (`20_publication_plan.md`).
+- **Source references:** `docs/design/20_publication_plan.md` §20.6.
+- **Available options:** (A) Submit MVP paper (`RC-001/002`, `EXP-001..003`, `EXP-005`) first; follow-on paper for `RC-003..005`. (B) Wait for full post-MVP suite.
+- **Recommendation:** A `[PROPOSED]`.
+- **Evidence required:** Completed MVP results passing `PUB-GATE-01..05`.
+- **Decision owner:** PI + Phase 5 owner.
+- **Status:** OPEN.
+
 ---
 
 ## 18.2 Assumptions register
@@ -329,6 +369,16 @@
 | ASM-013 | Deterministic candidate execution under pinned seeds/digests does not guarantee identical wall-clock timings or bitwise reproducibility across heterogeneous hardware/OS environments | Section 9.12 | Active |
 | ASM-014 | Pre-registered experiment configs, splits, and seed lists are frozen prior to execution and stored immutably in `MOD-R-001` | Section 14.1, 14.10, 14.12 | Active |
 | ASM-015 | Participating execution, verification, and evaluation hosts maintain reasonably synchronized UTC system clocks for coarse event ordering, while causal ordering relies on explicit parent/request/lineage references | Section 15.7, 15.16, 15.17 | Active |
+| ASM-016 | `citation_manager/` and `explanation_engine/` operate as internal subcomponents of `MOD-B-005`, and `memory/` operates as an ephemeral session-scoped facade inside `MOD-B-006`, preserving the 6 frozen `MOD-B-*` IDs | Section 11 (`MOD-B-001..006`) | Active |
+| ASM-017 | External literature/patent content retrieved via `EXT-004` may be incomplete, paywalled, retracted, OCR-noisy, or adversarial and is never trusted without validation | `MOD-B-002`, `MOD-B-003` | Active |
+| ASM-018 | Qualitative confidence tags assigned by System B are heuristic and non-probabilistic unless calibrated separately | `MOD-B-003..005` | Active |
+| ASM-019 | Patent-source outputs are strictly informational prior-art aids and cannot substitute for qualified legal/IP review | `MOD-B-001`, `MOD-B-005`, §20 | Active |
+| ASM-020 | `prometheus/transfer/` resides inside post-MVP System A under proposed IDs `MOD-A-013..015`, reading System B hypotheses strictly via `MOD-A-012` / `MOD-R-001` | Section 12 | Active |
+| ASM-021 | Target-domain scheduling instances used in `EXP-004` are finite DAGs; cyclic dependency graphs are rejected at `OBL-INP-T-001` | `domains/scheduling/`, `EXP-004` | Active |
+| ASM-022 | A target-domain exact solver (MILP/CP) exists or can be configured for small instances if `OBL-OPT-T-001` is reported; otherwise optimality remains `NOT_COMPUTABLE` (`ASM-011`) | `EXP-004` (§12.7.2, §12.8) | Active |
+| ASM-023 | Positive transfer gains on `(MVC → scheduling)` do not generalize to unrelated domains without independent experiments | `RC-003`, `EXP-004`, §20 | Active |
+| ASM-024 | `prometheus/discovery_memory/` (`MOD-A-016`) and `prometheus/adaptive_controller/` (`MOD-A-017`) are post-MVP System A modules interacting with the Shared Repository exclusively via `MOD-A-012` | Section 13 | Active |
+| ASM-025 | Phase 5 delivers design specifications and contract-level pseudocode only (`CODE-ADJACENT: CONTRACT ONLY`); runnable DSM/SADC implementation awaits MVP runtime completion | Sections 10, 13, 16, 20 | Active |
 
 [REQUIREMENT] An assumption stays active until a DEC-xxx entry cites evidence and changes its status to `Resolved` or `Refuted`.
 
@@ -412,6 +462,37 @@ Phase 1 did not close any OQ. Phase 2 has closed OQ-002 through DEC-001. Further
 
 ---
 
-**Open questions:** none new in this consolidation beyond the 16 listed.  
-**Assumptions introduced:** none new beyond ASM-007.  
-**Traceability:** OQ-001..016, ASM-001..007, DEC-001, Sections 0, 1, 2, 3, 4, 5, 6, 17.
+## 18.8 Phase 5 final consolidation summary
+
+**Consolidated by:** Phase 5 (Person 5)
+**Date:** 2026-12-25
+**Scope:** End-of-design-phase reconciliation across Sections 0–20.
+
+### Totals & status snapshot
+
+| Register | Total entries | Status breakdown |
+|---|---|---|
+| Open Questions (`OQ-001..040`) | 40 | **1 CLOSED** (`OQ-002` via `DEC-001`); **39 OPEN** (none silently closed) |
+| Assumptions (`ASM-001..025`) | 25 | **25 Active** (including Phase 4 `ASM-016..023` & Phase 5 `ASM-024..025`) |
+| Decisions (`DEC-xxx`) | 1 | `DEC-001` (Phase 2 — SMT-LIB via Z3 for PCSM MVC demonstrator) |
+
+### Phase 5 owned OQs — proposed design resolutions (awaiting empirical evidence / sign-off for `DEC-xxx`)
+
+| OQ | Phase 5 deliverable | Proposed resolution | Still requires to close |
+|---|---|---|---|
+| `OQ-004` | `13_dsm_sadc.md` §13.3.2 | Option C — feature-vector similarity + mandatory domain/verification-state filters | Measured retrieval precision on real search history |
+| `OQ-005` | `13_dsm_sadc.md` §13.4.2 | Option A — bounded rule-based heuristic adaptation (`RULE-SADC-001..005`) | Observed budget reallocation run |
+| `OQ-009` | `10_data_model.md` §10.5.1 | Option C (append-only) for immutable records + Option A (OCC) for versioned lineages | Conflict-detection test & Taha sign-off |
+| `OQ-032` | `10_data_model.md` §10.4.3 | Logical normalization of all System B artifacts (`RI-*`) supplied | Physical DB DDL choice during implementation |
+| `OQ-034` / `OQ-039` | `04_module_register.md` | `MOD-A-013..017` and `IF-021..036` registered as `[PROPOSED]` | Taha + Phase 4 + Phase 5 sign-off |
+
+### Verification of non-contradiction
+
+- **Phase 1 frozen items preserved:** SAG vocabulary/fields (§5.2, §5.3, §5.10), four verification states (`Verified`, `Tested`, `Unverified`, `Rejected`), MVC formal spec (§0.3), System A/B repository-only boundary (§3.1–3.4), and original Phases 1–5 MVP vs. 6–8 post-MVP split (§17).
+- **No fabricated results:** Zero experimental outcomes invented; all planned experiments (`EXP-001..006`) remain explicitly unexecuted aside from the three Phase 2 standalone Z3 checks supporting `DEC-001`.
+
+---
+
+**Open questions:** `OQ-039`, `OQ-040` introduced in Phase 5; `OQ-026..038` consolidated from Phase 4.
+**Assumptions introduced:** `ASM-024`, `ASM-025` (plus `ASM-016..023` consolidated from Phase 4).
+**Traceability:** `OQ-001..040`, `ASM-001..025`, `DEC-001`, Sections 0–20.

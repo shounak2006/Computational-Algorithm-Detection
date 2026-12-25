@@ -653,6 +653,20 @@ RC-001, RC-002, OQ-002, OQ-012.
 
 ---
 
+## 4.6b Post-MVP System A proposed modules (Phase 4 CDAT & Phase 5 DSM/SADC)
+
+> Added during Phase 5 consolidation (`OQ-034`, `OQ-039`). All entries below are **`[PROPOSED]`** pending Taha sign-off; no frozen Phase 1–3 module IDs were changed.
+
+| Module ID | Name | Directory | Owning phase | Research contribution | Spec |
+|---|---|---|---|---|---|
+| `MOD-A-013` `[PROPOSED]` | CDAT Pattern Extractor | `prometheus/transfer/` | Phase 4 | `RC-003` | `docs/design/12_cdat.md` §12.4 |
+| `MOD-A-014` `[PROPOSED]` | CDAT Structural Mapper | `prometheus/transfer/` | Phase 4 | `RC-003` | `docs/design/12_cdat.md` §12.5 |
+| `MOD-A-015` `[PROPOSED]` | CDAT Domain Adapter | `prometheus/transfer/` | Phase 4 | `RC-003` | `docs/design/12_cdat.md` §12.6 |
+| `MOD-A-016` `[PROPOSED]` | Discovery Storage and Memory (DSM) | `prometheus/discovery_memory/` | Phase 5 | `RC-004` | `docs/design/13_dsm_sadc.md` §13.3 |
+| `MOD-A-017` `[PROPOSED]` | Self-Adaptive Discovery Controller (SADC) | `prometheus/adaptive_controller/` | Phase 5 | `RC-005` | `docs/design/13_dsm_sadc.md` §13.4 |
+
+---
+
 ## 4.7 Cross-module dependency matrix
 
 | From module | To module | Dependency kind | Direction |
@@ -710,6 +724,22 @@ RC-001, RC-002, OQ-002, OQ-012.
 | IF-018 | ExecutionDispatch `[PROPOSED]` | MOD-A-011 | MOD-A-009, MOD-A-010 |
 | IF-019 | ExecutionStatusRead `[PROPOSED]` | MOD-A-011 | MOD-A-009, MOD-A-010 |
 | IF-020 | ExecutionCancel `[PROPOSED]` | MOD-A-011 | MOD-A-009, MOD-A-010, ACT-002 (Operator) |
+| IF-021 | ResearchQueryParse `[PROPOSED]` | MOD-B-001 | UI / System B Orchestrator |
+| IF-022 | LiteratureRetrieve `[PROPOSED]` | MOD-B-002 | System B Orchestrator |
+| IF-023 | KnowledgeExtract `[PROPOSED]` | MOD-B-003 | System B Orchestrator |
+| IF-024 | ResearchCompareAndGap `[PROPOSED]` | MOD-B-004 | System B Orchestrator |
+| IF-025 | HypothesisAndProposalDraft `[PROPOSED]` | MOD-B-004 | System B Orchestrator |
+| IF-026 | ResearchReportGenerate `[PROPOSED]` | MOD-B-005 | System B Orchestrator / UI |
+| IF-027 | SystemBArtifactBridge `[PROPOSED]` | MOD-B-006 | MOD-B-001..005 |
+| IF-028 | CDATFeatureExtract `[PROPOSED]` | MOD-A-013 `[PROPOSED]` | System A Orchestrator / MOD-A-014 |
+| IF-029 | CDATStructuralMap `[PROPOSED]` | MOD-A-014 `[PROPOSED]` | System A Orchestrator / MOD-A-015 |
+| IF-030 | CDATDomainAdapt `[PROPOSED]` | MOD-A-015 `[PROPOSED]` | System A Orchestrator |
+| IF-031 | DSMIndexEntry `[PROPOSED]` | MOD-A-016 `[PROPOSED]` | System A Orchestrator |
+| IF-032 | DSMRetrieve `[PROPOSED]` | MOD-A-016 `[PROPOSED]` | System A Orchestrator (`MOD-A-006`, `MOD-A-007` via Orchestrator) |
+| IF-033 | DSMDisableAndReset `[PROPOSED]` | MOD-A-016 `[PROPOSED]` | Experiment Harness (`EXP-006`), `ACT-002` |
+| IF-034 | SADCRecommendAllocation `[PROPOSED]` | MOD-A-017 `[PROPOSED]` | System A Orchestrator |
+| IF-035 | SADCLogAndRollback `[PROPOSED]` | MOD-A-017 `[PROPOSED]` | System A Orchestrator, `ACT-002` |
+| IF-036 | SADCDisableHook `[PROPOSED]` | MOD-A-017 `[PROPOSED]` | Experiment Harness (`EXP-006`), `ACT-002` |
 
 Every interface above references a contract following the standard in Section 6.1 of the master prompt: name, ID, owner, purpose, typed input, typed output, preconditions, postconditions, error cases, side effects, dependencies, verification obligations.
 

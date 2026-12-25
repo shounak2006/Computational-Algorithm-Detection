@@ -16,10 +16,22 @@ New contributors: start with `docs/design/19_phase1_handoff_freeze.md`.
 | 3 | `docs/design/03_subsystem_decomposition.md` | Phase 1 — frozen |
 | 4 | `docs/design/04_module_register.md` | Phase 1 modules frozen; Phase 2–5 stubs marked EXPANSION REQUIRED |
 | 5 | `docs/design/05_sag_formal_specification.md` | Phase 1 — frozen |
+| 6 | `docs/design/06_evolution_and_pcsm.md` | Phase 2 — complete (`DEC-001`) |
+| 7 | `docs/design/07_verification.md` | Phase 3 — complete |
+| 8 | `docs/design/08_evaluation_benchmarking.md` | Phase 3 — complete |
+| 9 | `docs/design/09_execution_safety.md` | Phase 3 — complete |
+| 10 | `docs/design/10_data_model.md` | Phase 5 — complete (design contract) |
+| 11 | `docs/design/11_research_intelligence.md` | Phase 4 — complete |
+| 12 | `docs/design/12_cdat.md` | Phase 4 — complete |
+| 13 | `docs/design/13_dsm_sadc.md` | Phase 5 — complete (design contract; `EXP-006` hooks) |
+| 14 | `docs/design/14_experiment_program.md` | Phase 3 — complete |
+| 15 | `docs/design/15_observability_reproducibility.md` | Phase 3 — complete |
+| 16 | `docs/design/16_risks_mitigations.md` | Phase 5 — complete |
 | 17 | `docs/design/17_mvp_milestone_plan.md` | Phase 1 — frozen |
-| 18 | `docs/design/18_open_questions_decisions_log.md` | Consolidated; 16 OQs, 7 ASMs, 0 DECs |
+| 18 | `docs/design/18_open_questions_decisions_log.md` | Consolidated; 40 OQs (`1 CLOSED`), 25 ASMs, 1 DEC |
 | 19 | `docs/design/19_phase1_self_review.md` | QA and adversarial review of Phase 1 |
 | 19 | `docs/design/19_phase1_handoff_freeze.md` | Handoff contract for Phases 2–5 |
+| 20 | `docs/design/20_publication_plan.md` | Phase 5 — post-MVP publication & IP plan |
 
 ## Team Ownership
 
