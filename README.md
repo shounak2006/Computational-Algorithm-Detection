@@ -1,4 +1,4 @@
-﻿# PROMETHEUS
+# PROMETHEUS
 
 Autonomous Algorithm Discovery, Formal Verification, and Scientific Research Intelligence Platform.
 
@@ -63,4 +63,4 @@ New contributors: start with `docs/design/19_phase1_handoff_freeze.md`.
 
 ## Source
 
-PROMETHEUS blueprint and master design prompt. Design only; no runnable code.
+PROMETHEUS blueprint and master design prompt. See README_DEPLOYMENT.md for the executable MVC MVP and its explicit scope limits.

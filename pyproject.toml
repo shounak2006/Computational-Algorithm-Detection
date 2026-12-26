@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prometheus-algorithm-discovery"
+version = "0.1.4"
+description = "PROMETHEUS MVP: reproducible algorithm discovery and verification for Minimum Vertex Cover"
+readme = "README_DEPLOYMENT.md"
+requires-python = ">=3.11,<3.14"
+license = { text = "Proprietary - project owner controlled" }
+authors = [{ name = "PROMETHEUS Engineering Team" }]
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30,<1",
+  "pydantic>=2.8,<3",
+  "z3-solver>=5.5,<6",
+  "python-dotenv>=1,<2",
+  "httpx>=0.27,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "ruff>=0.6,<1"]
+
+[tool.setuptools]
+package-dir = {"" = "backend/src"}
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["backend/src"]
+
+[tool.setuptools.package-data]
+prometheus_app = ["static/*", "static/assets/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["backend/src"]
+testpaths = ["tests"]
+addopts = "-ra"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

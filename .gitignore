@@ -1,0 +1,27 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+logs/
+data/
+.prometheus-backups/
+# PROMETHEUS release security and generated files
+.env*
+!.env.example
+*.backup*
+**/backups/
+.frontend.vite-scaffold/
+**/*.egg-info/
+**/node_modules/
+**/dist/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+/frontend/PHASE-5-APP-SOURCE.txt
+/phase-5.2-source-inspection.txt
+/reports/local_qa/
+/PodClass/
