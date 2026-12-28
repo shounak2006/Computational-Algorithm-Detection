@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { LandingPage, AuthPage, ProviderSetupPage } from "@/components/public/PublicPages";
 import { ResearchIDE } from "@/components/workspace/ResearchIDE";
 import type { AssistantMessage } from "@/components/layout/AssistantPanel";
 import type { WorkspaceSection } from "@/components/layout/Sidebar";
 
-type ProviderId = "groq" | "gemini" | "anthropic" | "ollama";
+type ProviderId = "groq" | "gemini" | "anthropic";
 
 type Provider = {
   id: ProviderId;
@@ -32,6 +33,18 @@ type Health = {
   providers: ProviderHealth[];
 };
 
+type AccountUser = {
+  user_id: string;
+  email: string;
+  created_at_utc: string;
+};
+
+type CredentialProvider = "groq" | "gemini" | "anthropic";
+
+type CredentialStatus = {
+  provider: CredentialProvider;
+  configured: boolean;
+};
 type MVCProblem = {
   problem_type: "minimum_vertex_cover";
   vertices: number[];
@@ -52,24 +65,45 @@ function getErrorMessage(data: unknown, fallback: string): string {
   return fallback;
 }
 
+function getCsrfToken(): string {
+  const cookie = document.cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("prometheus_csrf="));
+
+  if (!cookie) return "";
+
+  try {
+    return decodeURIComponent(cookie.slice("prometheus_csrf=".length));
+  } catch {
+    return "";
+  }
+}
+
 async function apiRequest<T>(
   path: string,
-  apiKey: string,
+  _legacyApiKey: string,
   init: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
+  const method = (init.method ?? "GET").toUpperCase();
 
-  if (apiKey.trim()) {
-    headers.set("X-API-Key", apiKey.trim());
+  if (init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
   }
 
-  if (init.body) {
-    headers.set("Content-Type", "application/json");
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const csrfToken = getCsrfToken();
+    if (csrfToken) {
+      headers.set("X-CSRF-Token", csrfToken);
+    }
   }
 
   const response = await fetch(path, {
     ...init,
+    method,
     headers,
+    credentials: "include",
   });
 
   const data: unknown = await response.json().catch(() => null);
@@ -82,7 +116,6 @@ async function apiRequest<T>(
 
   return data as T;
 }
-
 function parseGraph(
   vertexText: string,
   edgeText: string,
@@ -151,49 +184,37 @@ function parseGraph(
   };
 }
 
-function normalizeApiKey(value: string): string {
-  const trimmed = value.trim();
-  if (trimmed.length >= 2) {
-    const quote = trimmed[0];
-    if ((quote === '"' || quote === "'") && trimmed.endsWith(quote)) {
-      return trimmed.slice(1, -1).trim();
-    }
-  }
-  return trimmed;
-}
-
 function App() {
-  const [rememberApiKey, setRememberApiKey] = useState(() => {
-    try {
-      return localStorage.getItem("prometheus_remember_api_key") === "true";
-    } catch {
-      return false;
-    }
-  });
+  const [user, setUser] = useState<AccountUser | null>(null);
+  const [authStatus, setAuthStatus] = useState<
+    "checking" | "signed-out" | "signed-in"
+  >("checking");
+  const [route, setRoute] = useState(() => window.location.pathname || "/");
+  const [error, setError] = useState("");
 
-  const [apiKey, setApiKey] = useState(() => {
-    try {
-      const sessionKey = sessionStorage.getItem("prometheus_api_key");
-      if (sessionKey) return sessionKey;
+  const navigate = useCallback((nextPath: string) => {
+    const allowedPaths = ["/", "/login", "/signup", "/setup", "/settings/providers", "/workspace"];
+    const safePath = allowedPaths.includes(nextPath) ? nextPath : "/";
 
-      if (localStorage.getItem("prometheus_remember_api_key") === "true") {
-        return localStorage.getItem("prometheus_api_key") ?? "";
-      }
-    } catch {
-      return "";
+    if (window.location.pathname !== safePath) {
+      window.history.pushState({}, "", safePath);
     }
 
-    return "";
-  });
+    setRoute(safePath);
+    setError("");
+  }, [setError]);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [credentialStatus, setCredentialStatus] = useState<
+    CredentialStatus[]
+  >([]);
 
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [backendStatus, setBackendStatus] = useState("Checking");
   const [selectedProvider, setSelectedProvider] =
-    useState<ProviderId>("ollama");
+    useState<ProviderId>("groq");
   const [selectedModel, setSelectedModel] = useState("");
-  const [providerApiKey, setProviderApiKey] = useState("");
-  const [fallbackEnabled, setFallbackEnabled] = useState(true);
+  const [credentialBusy, setCredentialBusy] = useState(false);
   const [prompt, setPrompt] = useState(
     "Explain the Minimum Vertex Cover problem and describe an efficient approach for finding a valid vertex cover.",
   );
@@ -215,7 +236,6 @@ function App() {
     useState<APIResult | null>(null);
   const [verificationBusy, setVerificationBusy] = useState(false);
 
-  const [error, setError] = useState("");
   const [activeSection, setActiveSection] =
     useState<WorkspaceSection>("Dashboard");
 
@@ -227,7 +247,7 @@ function App() {
   const [artifacts, setArtifacts] = useState<APIResult[]>([]);
   const [historyBusy, setHistoryBusy] = useState(false);
 
-  const refresh = useCallback(async (keyOverride?: string) => {
+  const refresh = useCallback(async (): Promise<CredentialStatus[]> => {
     try {
       const backend = await fetch("/api/v1/health");
       if (!backend.ok) throw new Error("Backend health check failed.");
@@ -236,38 +256,75 @@ function App() {
       setBackendStatus("Offline");
     }
 
-    const activeKey = normalizeApiKey(keyOverride ?? apiKey);
-
-    if (!activeKey) {
-      setCatalog(null);
-      setHealth(null);
-      return;
-    }
+    let session: { user: AccountUser };
 
     try {
-      const [catalogData, healthData] = await Promise.all([
-        apiRequest<Catalog>("/api/v1/ai/providers", activeKey),
-        apiRequest<Health>("/api/v1/ai/health", activeKey),
+      session = await apiRequest<{ user: AccountUser }>(
+        "/api/v1/auth/me",
+        "",
+      );
+    } catch (cause) {
+      setUser(null);
+      setAuthStatus("signed-out");
+      setCatalog(null);
+      setHealth(null);
+      setCredentialStatus([]);
+      setRunHistory([]);
+      setArtifacts([]);
+
+      if (
+        cause instanceof Error &&
+        !cause.message.includes("HTTP 401") &&
+        !cause.message.includes("HTTP 403")
+      ) {
+        setError(cause.message);
+      }
+      return [];
+    }
+
+    setUser(session.user);
+
+    const [catalogResult, healthResult, credentialsResult] =
+      await Promise.allSettled([
+        apiRequest<Catalog>("/api/v1/ai/providers", ""),
+        apiRequest<Health>("/api/v1/ai/health", ""),
+        apiRequest<{ providers: CredentialStatus[] }>(
+          "/api/v1/ai/credentials",
+          "",
+        ),
       ]);
 
+    if (catalogResult.status === "fulfilled") {
+      const catalogData = catalogResult.value;
       setCatalog(catalogData);
-      setHealth(healthData);
-      setError("");
-
       setSelectedProvider((current) => {
         const exists = catalogData.providers.some(
           (provider) => provider.id === current,
         );
         return exists ? current : catalogData.default_provider;
       });
-    } catch (cause) {
+    } else {
       setCatalog(null);
-      setHealth(null);
       setError(
-        cause instanceof Error ? cause.message : "Unable to load provider status.",
+        catalogResult.reason instanceof Error
+          ? catalogResult.reason.message
+          : "Unable to load provider catalog.",
       );
     }
-  }, [apiKey]);
+
+    setHealth(
+      healthResult.status === "fulfilled" ? healthResult.value : null,
+    );
+
+    const refreshedCredentials =
+      credentialsResult.status === "fulfilled"
+        ? credentialsResult.value.providers
+        : [];
+
+    setCredentialStatus(refreshedCredentials);
+    setAuthStatus("signed-in");
+    return refreshedCredentials;
+  }, [setError]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -277,57 +334,200 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [refresh]);
 
-  function saveApiKey() {
-    const normalizedKey = normalizeApiKey(apiKey);
+  useEffect(() => {
+    const handlePopState = () => {
+      setRoute(window.location.pathname || "/");
+    };
 
-    if (!normalizedKey) {
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (authStatus === "checking") return;
+
+    const protectedRoute =
+      route === "/workspace" ||
+      route === "/setup" ||
+      route === "/settings/providers";
+
+    const redirectPath =
+      protectedRoute && authStatus !== "signed-in"
+        ? "/login"
+        : (route === "/login" || route === "/signup") &&
+            authStatus === "signed-in"
+          ? credentialStatus.some((item) => item.configured)
+            ? "/workspace"
+            : "/setup"
+          : null;
+
+    if (!redirectPath) return;
+
+    const timer = window.setTimeout(() => {
+      navigate(redirectPath);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [authStatus, credentialStatus, navigate, route]);
+
+  async function login(email: string, password: string) {
+    setAuthBusy(true);
+    setError("");
+
+    try {
+      const result = await apiRequest<{ user: AccountUser }>(
+        "/api/v1/auth/login",
+        "",
+        {
+          method: "POST",
+          body: JSON.stringify({ email: email.trim(), password }),
+        },
+      );
+
+      setUser(result.user);
+      const credentials = await refresh();
+      navigate(credentials.some((item) => item.configured) ? "/workspace" : "/setup");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Sign-in failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function register(email: string, password: string) {
+    setAuthBusy(true);
+    setError("");
+
+    try {
+      const result = await apiRequest<{ user: AccountUser }>(
+        "/api/v1/auth/register",
+        "",
+        {
+          method: "POST",
+          body: JSON.stringify({ email: email.trim(), password }),
+        },
+      );
+
+      setUser(result.user);
+      const credentials = await refresh();
+      navigate(credentials.some((item) => item.configured) ? "/workspace" : "/setup");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Registration failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function logout() {
+    setAuthBusy(true);
+    setError("");
+
+    try {
+      await apiRequest<void>("/api/v1/auth/logout", "", {
+        method: "POST",
+      });
+
+      setUser(null);
+      setAuthStatus("signed-out");
       setCatalog(null);
       setHealth(null);
-      setError("Enter your PROMETHEUS API key before connecting.");
-      return;
-    }
-
-    try {
-      sessionStorage.setItem("prometheus_api_key", normalizedKey);
-
-      if (rememberApiKey) {
-        localStorage.setItem("prometheus_api_key", normalizedKey);
-        localStorage.setItem("prometheus_remember_api_key", "true");
-      } else {
-        localStorage.removeItem("prometheus_api_key");
-        localStorage.removeItem("prometheus_remember_api_key");
-      }
-
-      setApiKey(normalizedKey);
-      setError("");
-      void refresh(normalizedKey);
-    } catch {
-      setError("Browser storage is unavailable. Check your browser privacy settings.");
+      setCredentialStatus([]);
+      setRunHistory([]);
+      setArtifacts([]);
+      setAssistantMessages([]);
+      setAiResult(null);
+      setDiscoveryResult(null);
+      setVerificationResult(null);
+      navigate("/");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Sign-out failed.");
+    } finally {
+      setAuthBusy(false);
     }
   }
 
-  function clearApiKey() {
-    try {
-      sessionStorage.removeItem("prometheus_api_key");
-    } catch {
-      // Continue clearing the other storage location.
+
+  async function saveProviderCredential(
+    provider: CredentialProvider,
+    apiKeyValue: string,
+  ) {
+    const value = apiKeyValue.trim();
+
+    if (!value) {
+      setError("Enter a provider API key first.");
+      throw new Error("Provider API key is empty.");
     }
 
-    try {
-      localStorage.removeItem("prometheus_api_key");
-      localStorage.removeItem("prometheus_remember_api_key");
-    } catch {
-      // The in-memory key is still cleared below.
-    }
-
-    setApiKey("");
-    setRememberApiKey(false);
+    setCredentialBusy(true);
     setError("");
+
+    try {
+      await apiRequest<{ provider: string; configured: boolean }>(
+        `/api/v1/ai/credentials/${provider}`,
+        "",
+        {
+          method: "PUT",
+          body: JSON.stringify({ api_key: value }),
+        },
+      );
+
+      const [credentials, refreshedHealth] = await Promise.all([
+        apiRequest<{ providers: CredentialStatus[] }>(
+          "/api/v1/ai/credentials",
+          "",
+        ),
+        apiRequest<Health>("/api/v1/ai/health", ""),
+      ]);
+
+      setCredentialStatus(credentials.providers);
+      setHealth(refreshedHealth);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to save provider credentials.",
+      );
+      throw cause;
+    } finally {
+      setCredentialBusy(false);
+    }
   }
 
+  async function deleteProviderCredential(provider: CredentialProvider) {
+    setCredentialBusy(true);
+    setError("");
+
+    try {
+      await apiRequest<{ provider: string; deleted: boolean }>(
+        `/api/v1/ai/credentials/${provider}`,
+        "",
+        { method: "DELETE" },
+      );
+
+      const [credentials, refreshedHealth] = await Promise.all([
+        apiRequest<{ providers: CredentialStatus[] }>(
+          "/api/v1/ai/credentials",
+          "",
+        ),
+        apiRequest<Health>("/api/v1/ai/health", ""),
+      ]);
+
+      setCredentialStatus(credentials.providers);
+      setHealth(refreshedHealth);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to remove provider credentials.",
+      );
+      throw cause;
+    } finally {
+      setCredentialBusy(false);
+    }
+  }
   async function generateAI() {
-    if (!apiKey.trim()) {
-      setError("Enter your PROMETHEUS API key before generating.");
+    if (!user) {
+      setError("Sign in before generating an AI response.");
       return;
     }
 
@@ -344,29 +544,11 @@ function App() {
       const body: {
         provider: ProviderId;
         prompt: string;
-        fallback_enabled: boolean;
         model?: string;
       } = {
         provider: selectedProvider,
         prompt: prompt.trim(),
-        fallback_enabled: fallbackEnabled,
       };
-
-      const providerHeaders: Record<string, string> = {};
-      const trimmedProviderKey = providerApiKey.trim();
-
-      if (trimmedProviderKey) {
-        const headerByProvider: Partial<Record<ProviderId, string>> = {
-          groq: "X-Groq-API-Key",
-          gemini: "X-Gemini-API-Key",
-          anthropic: "X-Anthropic-API-Key",
-        };
-
-        const headerName = headerByProvider[selectedProvider];
-        if (headerName) {
-          providerHeaders[headerName] = trimmedProviderKey;
-        }
-      }
 
       if (selectedModel.trim()) {
         body.model = selectedModel.trim();
@@ -380,9 +562,8 @@ function App() {
         requested_provider: string;
         fallback_used: boolean;
         fallback_reason: string | null;
-      }>("/api/v1/ai/generate", apiKey, {
+      }>("/api/v1/ai/generate", "", {
         method: "POST",
-        headers: providerHeaders,
         body: JSON.stringify(body),
       });
 
@@ -395,10 +576,6 @@ function App() {
   }
 
   async function runDiscovery() {
-    if (!apiKey.trim()) {
-      setError("Enter your PROMETHEUS API key before running discovery.");
-      return;
-    }
 
     setDiscoveryBusy(true);
     setError("");
@@ -433,7 +610,7 @@ function App() {
 
       const result = await apiRequest<APIResult>(
         "/api/v1/discovery/runs",
-        apiKey,
+        "",
         {
           method: "POST",
           body: JSON.stringify({
@@ -456,10 +633,6 @@ function App() {
   }
 
   async function verifyCover() {
-    if (!apiKey.trim()) {
-      setError("Enter your PROMETHEUS API key before verification.");
-      return;
-    }
 
     setVerificationBusy(true);
     setError("");
@@ -481,7 +654,7 @@ function App() {
 
       const result = await apiRequest<APIResult>(
         "/api/v1/verification/mvc",
-        apiKey,
+        "",
         {
           method: "POST",
           body: JSON.stringify({ problem, cover }),
@@ -499,18 +672,13 @@ function App() {
   }
 
   const loadRunHistory = useCallback(async () => {
-    if (!apiKey.trim()) {
-      setRunHistory([]);
-      setArtifacts([]);
-      return;
-    }
 
     setHistoryBusy(true);
 
     try {
       const catalogData = await apiRequest<{ items?: unknown[] }>(
         "/api/v1/artifacts?limit=50",
-        apiKey,
+        "",
       );
 
       const metadata = Array.isArray(catalogData.items)
@@ -534,7 +702,7 @@ function App() {
         runArtifacts.map(async (artifact): Promise<APIResult> => {
           const detail = await apiRequest<APIResult>(
             `/api/v1/artifacts/${encodeURIComponent(String(artifact.artifact_id))}`,
-            apiKey,
+            "",
           );
 
           const payload =
@@ -548,7 +716,7 @@ function App() {
 
           const run = await apiRequest<APIResult>(
             `/api/v1/discovery/runs/${encodeURIComponent(payload.run_id)}`,
-            apiKey,
+            "",
           );
 
           return {
@@ -577,17 +745,17 @@ function App() {
     } finally {
       setHistoryBusy(false);
     }
-  }, [apiKey]);
+  }, [setError]);
 
   useEffect(() => {
-    if (!apiKey.trim()) return;
+    if (!user) return;
 
     const timer = window.setTimeout(() => {
       void loadRunHistory();
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [apiKey, loadRunHistory]);
+  }, [user, loadRunHistory]);
 
   async function openHistoricalRun(run: APIResult) {
     setDiscoveryResult(run);
@@ -638,8 +806,8 @@ function App() {
 
     if (!trimmedMessage || assistantBusy) return;
 
-    if (!apiKey.trim()) {
-      setError("Connect your PROMETHEUS API key before using the assistant.");
+    if (!user) {
+      setError("Sign in before using the research assistant.");
       return;
     }
 
@@ -702,40 +870,22 @@ function App() {
       const body: {
         provider: ProviderId;
         prompt: string;
-        fallback_enabled: boolean;
         model?: string;
       } = {
         provider: selectedProvider,
         prompt: assistantPrompt,
-        fallback_enabled: fallbackEnabled,
       };
 
       if (selectedModel.trim()) {
         body.model = selectedModel.trim();
       }
 
-      const providerHeaders: Record<string, string> = {};
-      const trimmedProviderKey = providerApiKey.trim();
-
-      const headerByProvider: Partial<Record<ProviderId, string>> = {
-        groq: "X-Groq-API-Key",
-        gemini: "X-Gemini-API-Key",
-        anthropic: "X-Anthropic-API-Key",
-      };
-
-      const headerName = headerByProvider[selectedProvider];
-
-      if (trimmedProviderKey && headerName) {
-        providerHeaders[headerName] = trimmedProviderKey;
-      }
-
       const result = await apiRequest<{
         response: string;
         provider?: string;
         model?: string;
-      }>("/api/v1/ai/generate", apiKey, {
+      }>("/api/v1/ai/generate", "", {
         method: "POST",
-        headers: providerHeaders,
         body: JSON.stringify(body),
       });
 
@@ -757,16 +907,76 @@ function App() {
       setAssistantBusy(false);
     }
   }
+
+  if (authStatus === "checking" && route !== "/" && route !== "/login" && route !== "/signup") {
+    return (
+      <main className="pm-public">
+        <div className="pm-auth-content">
+          <div className="pm-eyebrow">PROMETHEUS</div>
+          <h1>Restoring your session…</h1>
+          <p>Checking your account before opening the research environment.</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (route === "/" || (route !== "/login" && route !== "/signup" && route !== "/setup" && route !== "/settings/providers" && route !== "/workspace")) {
+    return (
+      <LandingPage
+        signedIn={authStatus === "signed-in"}
+        onNavigate={navigate}
+      />
+    );
+  }
+
+  if (route === "/login" || route === "/signup") {
+    return (
+      <AuthPage
+        mode={route === "/signup" ? "signup" : "login"}
+        error={error}
+        busy={authBusy}
+        onSubmit={route === "/signup" ? register : login}
+        onNavigate={navigate}
+      />
+    );
+  }
+
+  if (route === "/setup" || route === "/settings/providers") {
+    if (authStatus !== "signed-in") {
+      return null;
+    }
+
+    return (
+      <ProviderSetupPage
+        credentialStatus={credentialStatus}
+        credentialBusy={credentialBusy}
+        error={error}
+        onSaveCredential={saveProviderCredential}
+        onDeleteCredential={deleteProviderCredential}
+        onContinue={() => navigate("/workspace")}
+        onSkip={() => navigate("/workspace")}
+      />
+    );
+  }
+
+  if (route !== "/workspace" || authStatus !== "signed-in" || !user) {
+    return null;
+  }
+
   return (
     <ResearchIDE
       activeSection={activeSection}
       onSectionChange={setActiveSection}
-      apiKey={apiKey}
-      onApiKeyChange={setApiKey}
-      onSaveApiKey={saveApiKey}
-      rememberApiKey={rememberApiKey}
-      onRememberApiKeyChange={setRememberApiKey}
-      onClearApiKey={clearApiKey}
+      user={user}
+      authStatus={authStatus}
+      authBusy={authBusy}
+      onLogin={login}
+      onRegister={register}
+      onLogout={logout}
+      credentialStatus={credentialStatus}
+      credentialBusy={credentialBusy}
+      onSaveCredential={saveProviderCredential}
+      onDeleteCredential={deleteProviderCredential}
       backendStatus={backendStatus}
       catalog={catalog}
       health={health}
@@ -774,10 +984,6 @@ function App() {
       onProviderChange={(provider) => setSelectedProvider(provider as ProviderId)}
       selectedModel={selectedModel}
       onModelChange={setSelectedModel}
-      providerApiKey={providerApiKey}
-      onProviderApiKeyChange={setProviderApiKey}
-      fallbackEnabled={fallbackEnabled}
-      onFallbackChange={setFallbackEnabled}
       prompt={prompt}
       onPromptChange={setPrompt}
       aiResult={aiResult}

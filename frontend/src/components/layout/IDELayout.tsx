@@ -50,7 +50,30 @@ export function IDELayout({
   const [assistantCollapsed, setAssistantCollapsed] = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [theme, setTheme] = useState<ThemeName>(getInitialTheme)
-  const mobileViewport = window.matchMedia("(max-width: 760px)").matches
+  const [mobileViewport, setMobileViewport] = useState(() => {
+    if (typeof window.matchMedia !== "function") return false
+    return window.matchMedia("(max-width: 760px)").matches
+  })
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return
+
+    const mediaQuery = window.matchMedia("(max-width: 760px)")
+
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      setMobileViewport(event.matches)
+
+      if (!event.matches) {
+        setMobileSidebarOpen(false)
+      }
+    }
+
+    mediaQuery.addEventListener("change", handleViewportChange)
+
+    return () => {
+      mediaQuery.removeEventListener("change", handleViewportChange)
+    }
+  }, [])
 
   useEffect(() => {
     try {

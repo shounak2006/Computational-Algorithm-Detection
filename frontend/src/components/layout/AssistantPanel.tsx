@@ -94,7 +94,7 @@ export function AssistantPanel({
   const [draft, setDraft] = useState("")
   const providerOptions = providers.length
     ? providers
-    : ["ollama", "groq", "gemini", "anthropic"]
+    : ["groq", "gemini", "anthropic"]
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -160,13 +160,13 @@ export function AssistantPanel({
 
       {disabled && onConnectApi && (
         <div className="assistant-connect-area">
-          <p>Connect your PROMETHEUS API to enable research assistance.</p>
+          <p>Sign in to your PROMETHEUS account to enable research assistance.</p>
           <button
             type="button"
             className="assistant-connect-button"
             onClick={onConnectApi}
           >
-            Connect API key
+            Open account settings
           </button>
         </div>
       )}

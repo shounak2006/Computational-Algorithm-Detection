@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   Activity,
   AlertCircle,
@@ -43,16 +43,41 @@ type ProviderHealth = {
 
 type Result = Record<string, unknown>;
 
+type AccountUser = {
+  user_id: string;
+  email: string;
+  created_at_utc: string;
+};
+
+type CredentialProvider = "groq" | "gemini" | "anthropic";
+
+type CredentialStatus = {
+  provider: CredentialProvider;
+  configured: boolean;
+};
+
+type AuthStatus = "checking" | "signed-out" | "signed-in";
+
 interface ResearchIDEProps {
   activeSection: WorkspaceSection;
   onSectionChange: (section: WorkspaceSection) => void;
 
-  apiKey: string;
-  onApiKeyChange: (value: string) => void;
-  onSaveApiKey: () => void;
-  rememberApiKey: boolean;
-  onRememberApiKeyChange: (value: boolean) => void;
-  onClearApiKey: () => void;
+  user: AccountUser | null;
+  authStatus: AuthStatus;
+  authBusy: boolean;
+  onLogin: (email: string, password: string) => Promise<void>;
+  onRegister: (email: string, password: string) => Promise<void>;
+  onLogout: () => Promise<void>;
+
+  credentialStatus: CredentialStatus[];
+  credentialBusy: boolean;
+  onSaveCredential: (
+    provider: CredentialProvider,
+    apiKey: string,
+  ) => Promise<void>;
+  onDeleteCredential: (
+    provider: CredentialProvider,
+  ) => Promise<void>;
 
   backendStatus: string;
   catalog: { default_provider: string; providers: Provider[] } | null;
@@ -61,10 +86,6 @@ interface ResearchIDEProps {
   onProviderChange: (provider: string) => void;
   selectedModel: string;
   onModelChange: (model: string) => void;
-  providerApiKey: string;
-  onProviderApiKeyChange: (value: string) => void;
-  fallbackEnabled: boolean;
-  onFallbackChange: (enabled: boolean) => void;
 
   prompt: string;
   onPromptChange: (value: string) => void;
@@ -210,15 +231,24 @@ function JsonOutput({ value }: { value: unknown }) {
 }
 
 export function ResearchIDE(props: ResearchIDEProps) {
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [credentialInput, setCredentialInput] = useState("");
+
   const {
     activeSection,
     onSectionChange,
-    apiKey,
-    onApiKeyChange,
-    onSaveApiKey,
-    rememberApiKey,
-    onRememberApiKeyChange,
-    onClearApiKey,
+    user,
+    authStatus,
+    authBusy,
+    onLogin,
+    onRegister,
+    onLogout,
+    credentialStatus,
+    credentialBusy,
+    onSaveCredential,
+    onDeleteCredential,
     backendStatus,
     catalog,
     health,
@@ -226,10 +256,7 @@ export function ResearchIDE(props: ResearchIDEProps) {
     onProviderChange,
     selectedModel,
     onModelChange,
-    providerApiKey,
-    onProviderApiKeyChange,
-    fallbackEnabled,
-    onFallbackChange,
+
     prompt,
     onPromptChange,
     aiResult,
@@ -291,18 +318,18 @@ export function ResearchIDE(props: ResearchIDEProps) {
 
   const providers = catalog?.providers ?? [];
 
-  function openApiSettings() {
+  function openAccountSettings() {
     onSectionChange("Settings");
 
     window.setTimeout(() => {
-      const apiKeyInput = document.getElementById("prometheus-api-key");
+      const emailInput = document.getElementById("account-email");
 
-      apiKeyInput?.scrollIntoView({
+      emailInput?.scrollIntoView({
         behavior: "smooth",
         block: "center",
       });
 
-      apiKeyInput?.focus({ preventScroll: true });
+      emailInput?.focus({ preventScroll: true });
     }, 80);
   }
 
@@ -315,8 +342,8 @@ export function ResearchIDE(props: ResearchIDEProps) {
       onSend={onSendAssistantMessage}
       onClear={onClearAssistant}
       busy={assistantBusy}
-      disabled={!apiKey.trim()}
-      onConnectApi={openApiSettings}
+      disabled={authStatus !== "signed-in"}
+      onConnectApi={openAccountSettings}
     />
   );
 
@@ -332,9 +359,9 @@ export function ResearchIDE(props: ResearchIDEProps) {
           <button
             type="button"
             className={`ide-status-pill ide-status-action ${backendStatus === "Online" ? "is-online" : ""}`}
-            onClick={openApiSettings}
-            aria-label={`API ${backendStatus}. Open API connection settings`}
-            title="Open API connection settings"
+            onClick={openAccountSettings}
+            aria-label={`Backend ${backendStatus}. Open account settings`}
+            title="Open account settings"
           >
             <Activity size={13} />
             API {backendStatus}
@@ -529,7 +556,7 @@ export function ResearchIDE(props: ResearchIDEProps) {
             <button
               className="ide-primary-button"
               onClick={onRunDiscovery}
-              disabled={discoveryBusy || !apiKey.trim()}
+              disabled={discoveryBusy || authStatus !== "signed-in"}
             >
               {discoveryBusy ? (
                 <RefreshCw size={15} className="ide-spinning" />
@@ -538,9 +565,9 @@ export function ResearchIDE(props: ResearchIDEProps) {
               )}
               {discoveryBusy ? "Running discovery…" : "Run discovery"}
             </button>
-            {!apiKey.trim() && (
+            {authStatus !== "signed-in" && (
               <span className="ide-inline-warning">
-                Configure your API key in Settings first.
+                Sign in to your PROMETHEUS account to run discovery.
               </span>
             )}
           </div>
@@ -619,27 +646,66 @@ export function ResearchIDE(props: ResearchIDEProps) {
             </label>
           </div>
 
-          {selectedProvider !== "ollama" && (
-            <label className="ide-full-field">
-              Provider API key (request only)
-              <input
-                type="password"
-                autoComplete="off"
-                value={providerApiKey}
-                onChange={(event) => onProviderApiKeyChange(event.target.value)}
-                placeholder="Enter provider key for this request"
-              />
+          <div className="ide-full-field">
+            <label htmlFor="provider-credential">
+              Saved {selectedProvider.toUpperCase()} account credential
             </label>
-          )}
-
-          <label className="ide-checkbox-row">
             <input
-              type="checkbox"
-              checked={fallbackEnabled}
-              onChange={(event) => onFallbackChange(event.target.checked)}
+              id="provider-credential"
+              type="password"
+              autoComplete="new-password"
+              value={credentialInput}
+              onChange={(event) => setCredentialInput(event.target.value)}
+              placeholder="Enter provider API key"
+              disabled={credentialBusy || authStatus !== "signed-in"}
             />
-            Enable local Ollama fallback where supported
-          </label>
+            <div className="ide-action-row">
+              <button
+                type="button"
+                className="ide-primary-button"
+                disabled={
+                  credentialBusy ||
+                  authStatus !== "signed-in" ||
+                  !credentialInput.trim() ||
+                  !["groq", "gemini", "anthropic"].includes(selectedProvider)
+                }
+                onClick={() => {
+                  void onSaveCredential(
+                    selectedProvider as CredentialProvider,
+                    credentialInput,
+                  ).then(() => {
+                    setCredentialInput("");
+                  }).catch(() => undefined);
+                }}
+              >
+                {credentialBusy ? "Saving…" : "Save credential"}
+              </button>
+              {credentialStatus.find(
+                (item) => item.provider === selectedProvider,
+              )?.configured && (
+                <button
+                  type="button"
+                  className="ide-secondary-button"
+                  disabled={credentialBusy}
+                  onClick={() => {
+                    void onDeleteCredential(
+                      selectedProvider as CredentialProvider,
+                    ).catch(() => undefined);
+                  }}
+                >
+                  Remove saved credential
+                </button>
+              )}
+            </div>
+            <span className="ide-muted-inline">
+              {credentialStatus.find(
+                (item) => item.provider === selectedProvider,
+              )?.configured
+                ? "A credential is saved securely for this account."
+                : "No saved credential for this provider."}
+              {" "}Keys are encrypted on the server and are never stored in browser storage.
+            </span>
+          </div>
         </Panel>
 
         <Panel title="AI generation" description="Generate an explanation or research interpretation">
@@ -654,7 +720,7 @@ export function ResearchIDE(props: ResearchIDEProps) {
           <button
             className="ide-primary-button"
             onClick={onGenerateAI}
-            disabled={aiBusy || !apiKey.trim()}
+            disabled={aiBusy || authStatus !== "signed-in"}
           >
             {aiBusy ? "Generating…" : "Generate response"}
           </button>
@@ -792,7 +858,7 @@ export function ResearchIDE(props: ResearchIDEProps) {
           <button
             className="ide-primary-button"
             onClick={onVerifyCover}
-            disabled={verificationBusy || !apiKey.trim()}
+            disabled={verificationBusy || authStatus !== "signed-in"}
           >
             {verificationBusy ? "Verifying…" : "Verify cover"}
           </button>
@@ -977,62 +1043,140 @@ export function ResearchIDE(props: ResearchIDEProps) {
   }
 
   function renderSettings() {
+    function handleAuthSubmit(event: FormEvent<HTMLFormElement>) {
+      event.preventDefault();
+
+      const action = authMode === "login" ? onLogin : onRegister;
+      void action(authEmail, authPassword);
+    }
+
     return (
       <div className="ide-page">
         <div className="ide-page-heading">
           <div>
-            <div className="ide-eyebrow">SYSTEM / CONNECTION</div>
+            <div className="ide-eyebrow">ACCOUNT / SECURITY</div>
             <h1>Workspace settings</h1>
-            <p>Configure the connection to your PROMETHEUS API.</p>
+            <p>Manage your PROMETHEUS account and secure provider credentials.</p>
           </div>
         </div>
 
-        <Panel title="API authentication" description="The application API key is separate from provider BYOK credentials.">
-          <label className="ide-full-field">
-            PROMETHEUS API key
-            <input
-              id="prometheus-api-key"
-              type="password"
-              autoComplete="off"
-              value={apiKey}
-              onChange={(event) => onApiKeyChange(event.target.value)}
-              placeholder="Enter your application API key"
-            />
-          </label>
-          <label className="ide-remember-key">
-            <input
-              type="checkbox"
-              checked={rememberApiKey}
-              onChange={(event) => onRememberApiKeyChange(event.target.checked)}
-            />
-            <span>
-              <strong>Remember key on this device</strong>
-              <small>
-                Optional. Saves the application key in browser local storage.
-                Do not enable on a shared device.
-              </small>
-            </span>
-          </label>
+        <Panel
+          title="PROMETHEUS account"
+          description="Sign in to access your private research workspace."
+        >
+          {authStatus === "checking" && (
+            <p role="status">Checking your account session…</p>
+          )}
 
+          {authStatus === "signed-out" && (
+            <form onSubmit={handleAuthSubmit}>
+              <label className="ide-full-field" htmlFor="account-email">
+                Email
+                <input
+                  id="account-email"
+                  type="email"
+                  autoComplete="email"
+                  value={authEmail}
+                  onChange={(event) => setAuthEmail(event.target.value)}
+                  required
+                  disabled={authBusy}
+                />
+              </label>
+
+              <label className="ide-full-field" htmlFor="account-password">
+                Password
+                <input
+                  id="account-password"
+                  type="password"
+                  autoComplete={
+                    authMode === "login" ? "current-password" : "new-password"
+                  }
+                  value={authPassword}
+                  onChange={(event) => setAuthPassword(event.target.value)}
+                  minLength={authMode === "register" ? 12 : 1}
+                  maxLength={1024}
+                  required
+                  disabled={authBusy}
+                />
+              </label>
+
+              <div className="ide-action-row">
+                <button
+                  type="submit"
+                  className="ide-primary-button"
+                  disabled={authBusy || !authEmail.trim() || !authPassword}
+                >
+                  {authBusy
+                    ? "Please wait…"
+                    : authMode === "login"
+                      ? "Sign in"
+                      : "Create account"}
+                </button>
+
+                <button
+                  type="button"
+                  className="ide-secondary-button"
+                  disabled={authBusy}
+                  onClick={() => {
+                    setAuthMode((mode) =>
+                      mode === "login" ? "register" : "login",
+                    );
+                    setAuthPassword("");
+                  }}
+                >
+                  {authMode === "login"
+                    ? "Create an account"
+                    : "Already have an account? Sign in"}
+                </button>
+              </div>
+
+              {authMode === "register" && (
+                <p className="ide-muted-inline">
+                  Use a password containing at least 12 characters.
+                </p>
+              )}
+            </form>
+          )}
+
+          {authStatus === "signed-in" && user && (
+            <>
+              <div className="ide-result-row">
+                <span>Signed in as</span>
+                <strong>{user.email}</strong>
+              </div>
+              <div className="ide-action-row">
+                <button
+                  type="button"
+                  className="ide-secondary-button"
+                  disabled={authBusy}
+                  onClick={() => {
+                    void onLogout();
+                  }}
+                >
+                  {authBusy ? "Signing out…" : "Sign out"}
+                </button>
+              </div>
+            </>
+          )}
+        </Panel>
+
+        <Panel
+          title="Provider credential security"
+          description="Manage Groq, Gemini, and Anthropic credentials in Models."
+        >
+          <p>
+            Provider credentials are stored separately for each account and
+            encrypted by the backend. They are not saved in browser storage
+            and are not included in AI generation request headers.
+          </p>
           <div className="ide-action-row">
             <button
               type="button"
-              className="ide-primary-button"
-              onClick={onSaveApiKey}
-              disabled={!apiKey.trim()}
-            >
-              Save API key
-            </button>
-            <button
-              type="button"
               className="ide-secondary-button"
-              onClick={onClearApiKey}
+              onClick={() => onSectionChange("Models")}
             >
-              Clear key
+              Manage provider credentials
             </button>
-            <span className="ide-muted-inline">
-              Session storage is the default. Provider BYOK keys are never remembered.
-            </span>
           </div>
         </Panel>
 
@@ -1040,6 +1184,16 @@ export function ResearchIDE(props: ResearchIDEProps) {
           <div className="ide-result-row">
             <span>Backend API</span>
             <strong>{backendStatus}</strong>
+          </div>
+          <div className="ide-result-row">
+            <span>Account session</span>
+            <strong>
+              {authStatus === "signed-in"
+                ? "Authenticated"
+                : authStatus === "checking"
+                  ? "Checking"
+                  : "Signed out"}
+            </strong>
           </div>
           <div className="ide-result-row">
             <span>Provider catalog</span>
@@ -1089,7 +1243,7 @@ export function ResearchIDE(props: ResearchIDEProps) {
       activeSection={activeSection}
       onSectionChange={onSectionChange}
       assistant={assistant}
-      apiConnected={Boolean(catalog)}
+      apiConnected={authStatus === "signed-in"}
     >
       <div className="ide-workspace-header">
         <WorkspaceTabs

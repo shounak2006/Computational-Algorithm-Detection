@@ -114,12 +114,12 @@ export function Sidebar({
             <span className="ide-connection-card-label">SYSTEM CONNECTION</span>
           </div>
           <div className="ide-connection-card-status">
-            {apiConnected ? "API connected" : "API disconnected"}
+            {apiConnected ? "Account signed in" : "Sign-in required"}
           </div>
           <div className="ide-connection-card-detail">
             {apiConnected
-              ? "Provider catalog authenticated"
-              : "Connect an API key in Settings"}
+              ? "Your account session is active"
+              : "Sign in in Settings"}
           </div>
         </div>
       )}

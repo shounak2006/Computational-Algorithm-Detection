@@ -6,7 +6,7 @@ import { AssistantPanel } from "./AssistantPanel"
 function renderAssistant(overrides: Partial<React.ComponentProps<typeof AssistantPanel>> = {}) {
   const props = {
     provider: "groq",
-    providers: ["groq", "gemini", "ollama"],
+    providers: ["groq", "gemini", "anthropic"],
     onProviderChange: vi.fn(),
     messages: [],
     onSend: vi.fn(),
@@ -69,14 +69,14 @@ describe("AssistantPanel", () => {
     expect(props.onSend).not.toHaveBeenCalled()
   })
 
-  it("offers API quick-connect when disabled", async () => {
+  it("offers account settings when signed out", async () => {
     const user = userEvent.setup()
     const onConnectApi = vi.fn()
 
     renderAssistant({ disabled: true, onConnectApi })
 
-    expect(screen.getByText("Connect your PROMETHEUS API to enable research assistance.")).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: "Connect API key" }))
+    expect(screen.getByText("Sign in to your PROMETHEUS account to enable research assistance.")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Open account settings" }))
 
     expect(onConnectApi).toHaveBeenCalledOnce()
     expect(screen.getByRole("textbox", { name: "Message the research assistant" })).toBeDisabled()
