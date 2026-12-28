@@ -19,3 +19,8 @@ class AIGenerateResponse(BaseModel):
     requested_provider: str
     fallback_used: bool
     fallback_reason: str | None = None
+
+class ProviderCredentialRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    api_key: str = Field(min_length=1, max_length=4096)
